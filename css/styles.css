@@ -567,6 +567,26 @@ input.pk-type { flex: 1; min-width: 150px; }
 .kit-row { display: grid; grid-template-columns: 1fr 220px; gap: 6px; }
 .emoji-btn { font-size: 1.8rem; width: 60px; height: 46px; border: 2px solid var(--line); background: var(--card); }
 
+/* ---------- sharing ---------- */
+.greet { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.sync-pill { border: 0; padding: 6px 12px; font-size: .85rem; background: var(--bg-2); color: var(--ink); white-space: nowrap; margin-top: 8px; }
+.sync-pill.ok { background: var(--ok-bg); color: var(--ok); }
+.sync-pill.warn { background: var(--warn-bg); color: var(--warn); }
+.sync-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.sync-step { background: var(--bg-2); padding: 14px; }
+.sync-step summary { cursor: pointer; margin-bottom: 10px; }
+.sync-step p { margin: 4px 0 10px; }
+.sync-msg { margin: 12px 0 0; font-weight: 600; }
+.sync-msg.bad { color: var(--bad); } .sync-msg.ok { color: var(--ok); }
+.code { font-family: ui-monospace, monospace; letter-spacing: .15em; font-size: 1.15rem; }
+.row .spacer { flex: 1; }
+.btn.ghost { background: transparent; }
+.alerts { margin-bottom: 12px; }
+.alerts h3 { margin: 0 0 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); font-weight: 600; }
+.alert-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.alert { border: 0; padding: 9px 12px; background: var(--card); border-left: 5px solid var(--line); text-align: left; min-height: 44px; }
+.alert.warn { border-left-color: #e5b45a; } .alert.bad { border-left-color: #c96b76; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1180px) {
   .spend-grid { grid-template-columns: 1fr; }
@@ -639,6 +659,10 @@ input.pk-type { flex: 1; min-width: 150px; }
   .used-row { grid-template-columns: 1fr auto auto; }
   .used-row small { grid-column: 1 / -1; order: 3; }
   .memory { grid-template-columns: 1fr; }
+  .sync-choice { grid-template-columns: 1fr; }
+  .sync-pill { font-size: .78rem; padding: 5px 9px; }
+  .alert-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
+  .alert { flex: none; max-width: 80vw; }
   .rv-row { grid-template-columns: auto 1fr 1fr; }
   .rv-name { grid-column: 2 / -1; }
   .rv-row select { grid-column: 1 / -1; }

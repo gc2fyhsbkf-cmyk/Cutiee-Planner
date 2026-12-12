@@ -31,6 +31,7 @@
     const h = new Date().getHours();
     $('#greet-title').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + ' ♡';
     $('#greet-sub').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    $('#sync-pill').outerHTML = window.Sync.pill();
     document.body.classList.remove('drawer-open');
     renderTopMenu(r);
     renderSidebar(r);
@@ -100,6 +101,7 @@
       .concat(sug.slice(0, 2).map((x) => `<strong>${esc(x.item.emoji)} ${esc(x.item.name)}?</strong><span>${esc(x.reason)}</span>`))
       : ['<strong>Set up your fridge &amp; cupboards</strong><span>Tap to start</span>'];
     view.innerHTML = `
+      ${alertsHTML()}
       <div class="hub">
         <button class="tile hub-tile" data-go="chores" style="--tile:var(--c-chores);--tile-ink:var(--c-chores-ink);--i:0">
           <span class="tile-icon">${esc(UI.icon('chores'))}</span>${c.overdue ? `<span class="tile-badge bad">${c.overdue}</span>` : c.rooms ? '<span class="tile-badge ok">✓</span>' : ''}
@@ -117,6 +119,24 @@
       </div>`;
   }
 
+  /* Heads-up strip: the same on both phones when sharing. */
+  function alertsHTML() {
+    const out = [];
+    S.state.tasks.map((t) => ({ t, st: D.status(S.nextDue(t)) })).filter((x) => x.st.state === 'overdue' || x.st.state === 'today')
+      .sort((a, b) => a.st.days - b.st.days).slice(0, 3).forEach((x) => {
+        const room = S.getRoom(x.t.roomId) || {};
+        out.push(`<button class="alert ${x.st.state === 'overdue' ? 'bad' : 'warn'}" data-go="chores/room/${encodeURIComponent(room.id || '')}">${esc(room.icon || '🧹')} <b>${esc(x.t.name)}</b> · ${esc(room.name || '')} · ${esc(x.st.label.toLowerCase())}</button>`);
+      });
+    G.data.items.forEach((it) => {
+      const total = G.total(it.id);
+      if (total > 0 && total <= it.lowAt && !it.noSuggest) out.push(`<button class="alert warn" data-go="groceries/list">${esc(it.emoji)} Low on <b>${esc(it.name.toLowerCase())}</b> · ${esc(G.fmtAmount(it.unit, total))} left</button>`);
+    });
+    G.useSoon().map((b) => ({ b, it: G.getItem(b.itemId), e: G.expiryInfo(b.expiry) })).filter((x) => x.it && x.e.days <= 0).slice(0, 3)
+      .forEach((x) => out.push(`<button class="alert ${x.e.state === 'past' ? 'bad' : 'warn'}" data-go="groceries/place/${encodeURIComponent(x.b.placeId)}">${esc(x.it.emoji)} <b>${esc(x.it.name)}</b> · ${esc(x.e.label.toLowerCase())}</button>`));
+    if (!out.length) return '';
+    return `<section class="alerts" aria-label="Heads up"><h3>Heads up</h3><div class="alert-row">${out.slice(0, 8).join('')}</div></section>`;
+  }
+
   /* ---------------- settings ---------------- */
   function viewSettings() {
     ctx.title('Settings', 'System management', false);
@@ -131,6 +151,7 @@
           <select name="defaultLevel">${S.LEVELS.map((l) => `<option value="${l.id}" ${l.id === s.defaultLevel ? 'selected' : ''}>${l.emoji} ${l.label}</option>`).join('')}</select>
         </label>
       </form>
+      ${window.Sync.panel()}
       ${appearancePanel()}
       <div class="panel settings">
         <h3>Your data</h3>
@@ -205,7 +226,7 @@
   const appActions = {
     'export': exportData,
     'import': () => $('#import-file').click(),
-    'reset': () => confirmModal('Erase everything?', 'All rooms, jobs, groceries and history will be deleted from this device. Export a backup first if you might want it.', 'Erase', () => { S.reset(); go(''); }),
+    'reset': () => confirmModal('Erase everything?', window.Sync.isConnected() ? '⚠️ You are sharing this home: this erases everything on BOTH phones. Export a backup first if you might want it.' : 'All rooms, jobs, groceries and history will be deleted from this device. Export a backup first if you might want it.', 'Erase', () => { S.reset(); go(''); }),
     'toggle-drawer': () => document.body.classList.toggle('drawer-open'),
     'pick-look': (el) => {
       const k = el.dataset.slot;
@@ -232,7 +253,7 @@
     const a = e.target.closest('[data-action]');
     if (a) {
       const name = a.dataset.action;
-      const fn = appActions[name] || window.Chores.actions[name] || window.Groceries.actions[name] || window.Spending.actions[name] || window.Meals.actions[name];
+      const fn = appActions[name] || window.Chores.actions[name] || window.Groceries.actions[name] || window.Spending.actions[name] || window.Meals.actions[name] || window.Sync.actions[name];
       if (fn) fn(a, e);
       return;
     }

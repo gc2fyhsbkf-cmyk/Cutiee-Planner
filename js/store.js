@@ -262,6 +262,8 @@
       save();
     },
     reset() { state = normalise(defaults()); save(); },
+    /** Swap in a whole new data set (used by sync). */
+    replaceState(d) { state = normalise(d); save(); },
     /** Other modules (groceries) register a normaliser for their slice of the data. */
     addNormaliser(fn) { hooks.push(fn); state.grocery = fn(state.grocery); },
 

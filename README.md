@@ -117,9 +117,9 @@ On a phone, open the link and choose **Add to Home Screen**. It installs with th
 
 (Alternatively, set the Pages source to **GitHub Actions**. Then `.github/workflows/pages.yml` runs the tests and deploys on every push.)
 
-## Where is the data?
+## Where is the data? Sharing between two phones
 
-Everything is saved in the browser (`localStorage`) on that device. Two phones **don't sync automatically**, so use **Export backup / Import backup** to copy data across. Shared syncing (for example Supabase with a household code) is the natural next step.
+On its own, everything is saved on the phone (`localStorage`). To share one home live between two phones, follow **[SUPABASE-SETUP.md](SUPABASE-SETUP.md)** (free, about 15 minutes). Both phones then see each other's changes within seconds (*"Sam added Milk to the list"*), work offline and catch up, and share the same Heads-up alerts. The database script is `supabase/setup.sql`.
 
 ## Project structure
 
@@ -139,6 +139,8 @@ js/receipt-parse.js    Receipt & meal-kit email reading rules: own-brand dupes, 
 js/spending.js         Receipt scanning (Tesseract.js OCR) + Spending screen
 js/meals-data.js       Built-in recipes
 js/meals.js            Week planner, meal kits, 'what can we cook?'
+js/sync.js             Two-phone sharing via Supabase (optional)
+supabase/setup.sql     Database script for Supabase (paste into SQL Editor)
 js/app.js              Hub, sidebar, settings, events
 sw.js / manifest       Offline + install to home screen
 tests/                 `npm test`
@@ -146,7 +148,8 @@ tests/                 `npm test`
 
 ## Roadmap ideas
 
-- [ ] Sync between both phones (Supabase): next up
+- [x] Sync between both phones (Supabase)
+- [ ] Lock-screen notifications
 - [ ] Barcode scanning to add groceries
 - [ ] "Who did it" per person
 - [ ] Meal ideas from what's about to go off
