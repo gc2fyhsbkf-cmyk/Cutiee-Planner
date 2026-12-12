@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Chore Tiles</title>
+  <meta name="description" content="A pink, tile-based household chore tracker.">
+  <meta name="theme-color" content="#d6006f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-theme="blush">
+  <div class="app">
+    <!-- Left column: system management + controls -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">♥</span>
+        <div><strong id="hh-name">Our Home</strong><small>chore tiles</small></div>
+      </div>
+
+      <div class="stats">
+        <button class="stat bad" data-nav="due"><b id="c-overdue">0</b><span>overdue</span></button>
+        <button class="stat warn" data-nav="due"><b id="c-today">0</b><span>due today</span></button>
+        <button class="stat" data-nav="due"><b id="c-week">0</b><span>this week</span></button>
+      </div>
+
+      <nav class="nav" aria-label="Main">
+        <button data-nav="home"><i>▦</i> Home</button>
+        <button data-nav="due"><i>⏰</i> Due list</button>
+        <button data-nav="history"><i>↺</i> History</button>
+        <button data-nav="settings"><i>⚙</i> Settings</button>
+      </nav>
+
+      <div class="side-section">
+        <h4>Quick add</h4>
+        <button class="side-btn" data-action="add-room">＋ Add room</button>
+        <button class="side-btn" data-action="add-job">＋ Add job</button>
+      </div>
+
+      <div class="side-foot">
+        <button data-action="export">⇩ Export backup</button>
+        <button data-action="import">⇧ Import backup</button>
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
+      </div>
+    </aside>
+
+    <!-- Right column: main screen -->
+    <main class="main">
+      <header class="topbar">
+        <button class="menu-btn" data-action="toggle-drawer" aria-label="Menu">☰</button>
+        <div class="topbar-title"><h1 id="page-title">Home</h1><small id="page-sub"></small></div>
+        <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search rooms &amp; jobs" autocomplete="off"></label>
+      </header>
+      <section id="view" aria-live="polite"></section>
+    </main>
+  </div>
+  <div class="scrim" data-action="toggle-drawer"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+
+  <script src="js/dates.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
