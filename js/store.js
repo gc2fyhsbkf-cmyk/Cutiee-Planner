@@ -24,9 +24,10 @@
   function defaults() {
     return {
       version: 1,
-      settings: { householdName: 'Our Home', theme: 'blush', askLevel: true, defaultLevel: 'standard' },
+      settings: { householdName: 'Our Home', theme: 'cream', askLevel: true, defaultLevel: 'standard' },
       rooms: [],
-      tasks: []
+      tasks: [],
+      grocery: {}
     };
   }
 
@@ -50,7 +51,7 @@
     const rooms = (Array.isArray(d.rooms) ? d.rooms : []).filter((r) => r && r.id).map((r) => ({
       id: String(r.id),
       name: clean(r.name, 40) || 'Room',
-      color: HEX.test(r.color) ? r.color : '#e3007d',
+      color: HEX.test(r.color) ? r.color : '#a8bf9a',
       icon: clean(r.icon, 8),
       size: SIZES.includes(r.size) ? r.size : 'medium',
       log: (Array.isArray(r.log) ? r.log : []).map(entry)
@@ -67,8 +68,15 @@
       history: (Array.isArray(t.history) ? t.history : []).map(entry),
       createdAt: t.createdAt || new Date().toISOString()
     }));
-    return { version: 1, settings: Object.assign(base.settings, d.settings || {}), rooms, tasks };
+    const settings = Object.assign(base.settings, d.settings || {});
+    if (settings.theme === 'blush') settings.theme = 'cream';
+    if (settings.theme === 'berry') settings.theme = 'olive';
+    const out = { version: 2, settings, rooms, tasks, grocery: d.grocery && typeof d.grocery === 'object' ? d.grocery : {} };
+    hooks.forEach((h) => { out.grocery = h(out.grocery); });
+    return out;
   }
+
+  const hooks = [];
 
   function load() {
     try {
@@ -253,7 +261,9 @@
       state = normalise(parsed);
       save();
     },
-    reset() { state = defaults(); save(); },
+    reset() { state = normalise(defaults()); save(); },
+    /** Other modules (groceries) register a normaliser for their slice of the data. */
+    addNormaliser(fn) { hooks.push(fn); state.grocery = fn(state.grocery); },
 
     /** A sample home matching the original sketch, with histories relative to today. */
     loadSample() {
@@ -261,11 +271,11 @@
       const h = (n, level) => [{ at: ago(n), level: level || 'standard' }];
       const today = D.toInput(new Date());
       const rooms = [
-        { id: 'bedroom', name: 'Bedroom', color: '#e3007d', icon: '🛏️', size: 'large', log: [{ at: ago(8), level: 'deep', note: 'Full turnaround' }] },
-        { id: 'bathroom', name: 'Bathroom', color: '#ff5fa2', icon: '🛁', size: 'wide', log: [] },
-        { id: 'kitchen', name: 'Kitchen', color: '#c2185b', icon: '🍳', size: 'tall', log: [] },
-        { id: 'hallway', name: 'Hallway', color: '#880e4f', icon: '🚪', size: 'large', log: [] },
-        { id: 'living', name: 'Living room', color: '#f48fb1', icon: '🛋️', size: 'wide', log: [] }
+        { id: 'bedroom', name: 'Bedroom', color: '#f2b2c2', icon: '🛏️', size: 'large', log: [{ at: ago(8), level: 'deep', note: 'Full turnaround' }] },
+        { id: 'bathroom', name: 'Bathroom', color: '#b3e2da', icon: '🛁', size: 'wide', log: [] },
+        { id: 'kitchen', name: 'Kitchen', color: '#d8cea3', icon: '🍳', size: 'tall', log: [] },
+        { id: 'hallway', name: 'Hallway', color: '#a8bf9a', icon: '🚪', size: 'large', log: [] },
+        { id: 'living', name: 'Living room', color: '#bcdbef', icon: '🛋️', size: 'wide', log: [] }
       ];
       const T = (roomId, name, description, value, unit, history, groupId) =>
         ({ id: uid(), groupId: groupId || uid(), roomId, name, description, frequency: { value, unit }, startDate: today, history: history || [] });
@@ -288,7 +298,7 @@
         T('living', 'Dust', 'TV unit, shelves, skirting', 2, 'weeks', h(6)),
         T('living', 'Plump cushions + fold throws', '', 1, 'days', h(0, 'quick'))
       ];
-      state = normalise({ settings: state.settings, rooms, tasks });
+      state = normalise({ settings: state.settings, rooms, tasks, grocery: state.grocery });
       save();
     }
   };

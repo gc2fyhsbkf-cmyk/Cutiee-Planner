@@ -1,7 +1,7 @@
 {
   "name": "chore-tiles",
   "version": "1.0.0",
-  "description": "A pink, Windows 8 tile-style household chore tracker. No build step.",
+  "description": "Windows 8 tile-style household app: chores + groceries. No build step.",
   "private": true,
   "scripts": {
     "start": "npx --yes serve . -l 5173",

@@ -1,11 +1,11 @@
 {
   "name": "Chore Tiles",
   "short_name": "Chores",
-  "description": "A pink, tile-based household chore tracker.",
+  "description": "Household chores and groceries, as tiles.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffe6f0",
-  "theme_color": "#c4006a",
+  "background_color": "#fbf7ee",
+  "theme_color": "#a8bf9a",
   "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }
