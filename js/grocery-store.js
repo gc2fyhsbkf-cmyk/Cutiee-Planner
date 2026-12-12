@@ -64,7 +64,23 @@
       id: String(l.id), itemId: itemIds.has(String(l.itemId)) ? String(l.itemId) : '', name: clean(l.name, 50),
       qty: num(l.qty, 0.01, 1), note: clean(l.note, 80), checked: !!l.checked
     }));
-    return { places, items, stock, list };
+    const trips = arr(g.trips).filter((t) => t && t.id && validDate(t.date)).map((t) => ({
+      id: String(t.id), date: t.date, store: clean(t.store, 40), total: Number.isFinite(Number(t.total)) && t.total !== null && t.total !== '' ? round(Number(t.total)) : null,
+      source: t.source === 'manual' ? 'manual' : 'receipt', createdAt: t.createdAt || new Date().toISOString(),
+      lines: arr(t.lines).map((l) => ({ raw: clean(l.raw, 80), name: clean(l.name, 50), itemId: itemIds.has(String(l.itemId)) ? String(l.itemId) : '', qty: num(l.qty, 0.01, 1), price: round(num(l.price, 0, 0)) }))
+    })).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    const aliases = {};
+    Object.entries(g.aliases && typeof g.aliases === 'object' ? g.aliases : {}).forEach(([k, v]) => { if (itemIds.has(String(v))) aliases[k] = String(v); });
+    const kits = arr(g.kits).filter((k) => k && k.id).map((k) => ({ id: String(k.id), provider: clean(k.provider, 30) || 'Meal kit', delivery: validDate(k.delivery), recipes: arr(k.recipes).map((r) => clean(r, 90)).filter(Boolean), createdAt: k.createdAt || new Date().toISOString() }));
+    const plan = {};
+    Object.entries(g.plan && typeof g.plan === 'object' ? g.plan : {}).forEach(([d, m]) => {
+      if (validDate(d) && m && clean(m.name, 90)) plan[d] = { name: clean(m.name, 90), recipeId: m.recipeId ? String(m.recipeId) : '', kitId: m.kitId ? String(m.kitId) : '', note: clean(m.note, 120) };
+    });
+    const recipes = arr(g.recipes).filter((r) => r && r.id && clean(r.name, 80)).map((r) => ({
+      id: String(r.id), name: clean(r.name, 80), emoji: clean(r.emoji, 8) || '🍽️', ingredients: arr(r.ingredients).map((x) => clean(x, 80)).filter(Boolean),
+      steps: arr(r.steps).map((x) => clean(x, 400)).filter(Boolean), link: clean(r.link, 300), time: clean(r.time, 20), custom: true
+    }));
+    return { places, items, stock, list, trips, aliases, kits, plan, recipes };
   }
 
   S.addNormaliser(normalise);
@@ -341,6 +357,73 @@
       return `${size} ${it.packName || 'pack'}`;
     },
 
+    /* ---------- receipts + spending ---------- */
+    /**
+     * Save a checked receipt. Each line: { include, raw, name, itemId, qty, price, placeId }.
+     * Learns "receipt name -> item" so the same line is recognised next time, at any shop.
+     */
+    saveTrip({ store, date, total, lines, source }) {
+      const d = g();
+      const RP = root.ReceiptParse;
+      const tripLines = [];
+      let stocked = 0;
+      lines.filter((l) => l.include && (l.name || l.itemId)).forEach((l) => {
+        let it = l.itemId && G.getItem(l.itemId);
+        if (!it && l.name) it = G.findItem(l.name) || G.upsertItem({ name: l.name, placeId: l.placeId || undefined }, true);
+        if (!it) return;
+        if (l.raw && RP) d.aliases[RP.normalise(l.raw)] = it.id;
+        if (l.placeId && G.getPlace(l.placeId)) {
+          G.addStock({ itemId: it.id, placeId: l.placeId, packs: Number(l.qty) || 1 }, true);
+          stocked++;
+        }
+        tripLines.push({ raw: clean(l.raw, 80), name: it.name, itemId: it.id, qty: num(l.qty, 0.01, 1), price: round(num(l.price, 0, 0)) });
+      });
+      const sum = round(tripLines.reduce((a, l) => a + l.price, 0));
+      const trip = { id: uid(), date: validDate(date) || D.toInput(new Date()), store: clean(store, 40) || 'Shop', total: total === '' || total == null || isNaN(Number(total)) ? sum : round(Number(total)), lines: tripLines, source: source || 'receipt', createdAt: new Date().toISOString() };
+      d.trips.unshift(trip);
+      d.trips.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+      save();
+      return { trip, stocked };
+    },
+    deleteTrip(id) { g().trips = g().trips.filter((t) => t.id !== id); save(); },
+    getTrip: (id) => g().trips.find((t) => t.id === id),
+    stores() { return Array.from(new Set(g().trips.map((t) => t.store).filter(Boolean))).sort(); },
+    /** Spend between two dates (inclusive, YYYY-MM-DD). */
+    spendBetween(from, to) { return round(g().trips.filter((t) => t.date >= from && t.date <= to).reduce((a, t) => a + (t.total || 0), 0)); },
+    /** Every time an item was bought: [{ date, store, unit }] newest first. */
+    priceHistory(itemId) {
+      const out = [];
+      g().trips.forEach((t) => t.lines.forEach((l) => { if (l.itemId === itemId && l.price > 0) out.push({ date: t.date, store: t.store, unit: round(l.price / (l.qty || 1)) }); }));
+      return out;
+    },
+
+    /* ---------- meals ---------- */
+    addKit({ provider, delivery, recipes }) {
+      const k = { id: uid(), provider: clean(provider, 30) || 'Meal kit', delivery: validDate(delivery), recipes: arr(recipes).map((r) => clean(r, 90)).filter(Boolean), createdAt: new Date().toISOString() };
+      g().kits.push(k); save(); return k;
+    },
+    deleteKit(id) {
+      const d = g();
+      d.kits = d.kits.filter((k) => k.id !== id);
+      Object.keys(d.plan).forEach((day) => { if (d.plan[day].kitId === id) delete d.plan[day]; });
+      save();
+    },
+    setMeal(day, meal) {
+      if (!validDate(day)) return;
+      if (!meal || !clean(meal.name, 90)) delete g().plan[day];
+      else g().plan[day] = { name: clean(meal.name, 90), recipeId: meal.recipeId || '', kitId: meal.kitId || '', note: clean(meal.note, 120) };
+      save();
+    },
+    mealOn: (day) => g().plan[day] || null,
+    saveRecipe(r) {
+      const d = g();
+      const rec = { id: r.id || uid(), name: clean(r.name, 80), emoji: clean(r.emoji, 8) || '🍽️', ingredients: arr(r.ingredients).map((x) => clean(x, 80)).filter(Boolean), steps: arr(r.steps).map((x) => clean(x, 400)).filter(Boolean), link: clean(r.link, 300), time: clean(r.time, 20), custom: true };
+      const i = d.recipes.findIndex((x) => x.id === rec.id);
+      if (i >= 0) d.recipes[i] = rec; else d.recipes.push(rec);
+      save(); return rec;
+    },
+    deleteRecipe(id) { g().recipes = g().recipes.filter((r) => r.id !== id); save(); },
+
     /* ---------- sample ---------- */
     loadSample() {
       const ago = (n) => { const x = new Date(); x.setDate(x.getDate() - n); return x; };
@@ -371,7 +454,20 @@
         B('crisps', 'snacks', 2, exp(50), 6), B('choc', 'snacks', 20, exp(80), 4), B('loo', 'bathroom-cupboard', 2, '', 21)
       ];
       const list = [{ id: uid(), itemId: 'loo', name: '', qty: 1, note: '', checked: false }, { id: uid(), itemId: '', name: 'Birthday candles', qty: 1, note: 'for Saturday', checked: false }];
-      S.state.grocery = normalise({ places, items, stock, list });
+      const day = (n) => D.toInput(D.addInterval(new Date(), -n, 'days'));
+      const L = (itemId, raw, price, qty) => ({ itemId, raw, name: '', price, qty: qty || 1 });
+      const trips = [
+        { id: uid(), date: day(2), store: 'Aldi', total: 24.18, lines: [L('milk', 'COWBELLE SS MILK 4PT', 1.45), L('yoghurt', 'BROOKLEA GRK YOG 500G', 1.19), L('choc', 'MOSER ROTH 70%', 1.49), L('bread', 'WHT MED BRD 800G', 0.75)] },
+        { id: uid(), date: day(9), store: 'Tesco', total: 31.40, lines: [L('milk', 'TESCO SEMI SKIMMED MILK 4PT', 1.65), L('bread', 'WARBURTONS TOASTIE', 1.60), L('yoghurt', 'FAGE TOTAL 0% 500G', 2.90)] },
+        { id: uid(), date: day(16), store: 'Aldi', total: 27.65, lines: [L('milk', 'COWBELLE SS MILK 4PT', 1.39), L('bread', 'WHT MED BRD 800G', 0.75), L('cheddar', 'EMPORIUM MATURE CHEDDAR', 2.29)] },
+        { id: uid(), date: day(24), store: 'Tesco', total: 18.20, lines: [L('milk', 'TESCO SEMI SKIMMED MILK 4PT', 1.55), L('tomatoes', 'TESCO CHOPPED TOMATOES', 0.55, 3)] },
+        { id: uid(), date: day(33), store: 'Aldi', total: 22.75, lines: [L('milk', 'COWBELLE SS MILK 4PT', 1.35), L('rice', 'BRAMWELLS BASMATI 1KG', 1.69)] },
+        { id: uid(), date: day(45), store: 'Sainsbury\'s', total: 35.10, lines: [L('milk', 'JS SEMI SKIMMED 4PT', 1.65), L('pasta', 'JS PENNE 500G', 0.75)] }
+      ];
+      const plan = {};
+      plan[D.toInput(new Date())] = { name: 'Spaghetti bolognese', recipeId: 'spag-bol' };
+      plan[day(-1)] = { name: 'Chicken & veg traybake', recipeId: 'traybake' };
+      S.state.grocery = normalise({ places, items, stock, list, trips, plan, aliases: {}, kits: [], recipes: [] });
       save();
     }
   };

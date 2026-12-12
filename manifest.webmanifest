@@ -1,11 +1,30 @@
 {
-  "name": "Chore Tiles",
-  "short_name": "Chores",
+  "name": "Our Home",
+  "short_name": "Our Home",
   "description": "Household chores and groceries, as tiles.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#fbf7ee",
-  "theme_color": "#a8bf9a",
-  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "theme_color": "#bec4a0",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
 }

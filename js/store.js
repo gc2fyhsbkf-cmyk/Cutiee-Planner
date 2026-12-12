@@ -24,7 +24,7 @@
   function defaults() {
     return {
       version: 1,
-      settings: { householdName: 'Our Home', theme: 'cream', askLevel: true, defaultLevel: 'standard' },
+      settings: { householdName: 'Our Home', theme: 'cream', askLevel: true, defaultLevel: 'standard', look: {}, icons: {}, recentColors: [] },
       rooms: [],
       tasks: [],
       grocery: {}

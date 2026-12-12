@@ -17,8 +17,8 @@
     const s = summary();
     return {
       stats: [[s.soon, 'use soon', 'warn', 'groceries'], [s.suggest, 'to restock', '', 'groceries/list'], [s.list, 'on list', '', 'groceries/list']],
-      nav: [['groceries', '▦', 'Storage'], ['groceries/list', '🛒', 'Shopping list'], ['groceries/items', '🧠', 'Item memory']],
-      quick: [['add-place', '＋ Add storage'], ['add-stock', '＋ Add groceries'], ['add-list', '＋ Add to list']]
+      nav: [['groceries', window.UI.icon('storage'), 'Storage'], ['groceries/list', window.UI.icon('list'), 'Shopping list'], ['groceries/meals', window.UI.icon('meals'), 'Meals'], ['groceries/spend', window.UI.icon('spend'), 'Spending'], ['groceries/items', window.UI.icon('memory'), 'Item memory']],
+      quick: [['scan-receipt', window.UI.icon('receipt') + ' Scan a receipt'], ['add-stock', '＋ Add groceries'], ['add-list', '＋ Add to list'], ['add-place', '＋ Add storage']]
     };
   }
 
@@ -26,6 +26,8 @@
     if (r.sub === 'place') return viewPlace(r.id, view, ctx);
     if (r.sub === 'list') return viewList(view, ctx);
     if (r.sub === 'items') return viewItems(view, ctx);
+    if (r.sub === 'meals') return window.Meals.render(view, ctx);
+    if (r.sub === 'spend') return window.Spending.render(view, ctx);
     return viewHome(view, ctx);
   }
 
@@ -53,8 +55,8 @@
     view.innerHTML = `
       <div class="tiles" data-reorder="place">
         ${ctx.filter ? '' : `
-        <button class="tile size-wide tile-list" data-go="groceries/list" style="--tile:#a8bf9a;--tile-ink:${inkFor('#a8bf9a')};--i:0">
-          <span class="tile-icon">🛒</span>${sug.length ? `<span class="tile-badge warn" title="Suggestions">${sug.length}</span>` : ''}
+        <button class="tile size-wide tile-list" data-go="groceries/list" style="--tile:var(--c-list);--tile-ink:var(--c-list-ink);--i:0">
+          <span class="tile-icon">${esc(window.UI.icon('list'))}</span>${sug.length ? `<span class="tile-badge warn" title="Suggestions">${sug.length}</span>` : ''}
           ${liveFaces(listFaces)}<span class="tile-name">Shopping list</span>
         </button>`}
         ${places.map((p, i) => placeTile(p, i + 1)).join('')}
@@ -99,7 +101,7 @@
         </div>
         <div class="hero-actions">
           <button class="btn on-tile" data-action="add-stock" data-id="${esc(id)}">＋ Add groceries</button>
-          <button class="btn on-tile" data-go="groceries/list">🛒 Shopping list</button>
+          <button class="btn on-tile" data-go="groceries/list">${esc(window.UI.icon('list'))} Shopping list</button>
           <button class="btn on-tile ghost" data-action="edit-place" data-id="${esc(id)}">✎ Storage settings</button>
         </div>
       </section>
@@ -252,10 +254,11 @@
     const x = c.getContext('2d');
     const font = (w, s) => `${w} ${s}px "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif`;
     x.fillStyle = '#fbf7ee'; x.fillRect(0, 0, W, H);
-    x.fillStyle = '#a8bf9a'; x.fillRect(0, 0, W, headH - 40);
+    const LK = window.UI.look();
+    x.fillStyle = LK.groceries; x.fillRect(0, 0, W, headH - 40);
     // header tiles
-    ['#f2b2c2', '#b3e2da', '#d8cea3', '#bcdbef'].forEach((col, i) => { x.fillStyle = col; x.fillRect(W - pad - 150 + (i % 2) * 78, 44 + Math.floor(i / 2) * 78, 70, 70); });
-    x.fillStyle = '#26331f'; x.font = font(300, 84); x.fillText('Shopping list', pad, 128);
+    [LK.chores, LK.list, LK.home, LK.due].forEach((col, i) => { x.fillStyle = col; x.fillRect(W - pad - 150 + (i % 2) * 78, 44 + Math.floor(i / 2) * 78, 70, 70); });
+    x.fillStyle = inkFor(LK.groceries); x.font = font(300, 84); x.fillText('Shopping list', pad, 128);
     x.font = font(400, 34);
     x.fillText(`${S.state.settings.householdName || 'Our Home'} · ${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}`, pad, 180);
     let y = headH;
@@ -498,6 +501,7 @@
           <label class="field"><span>Keeps for (days) <i>blank = don't track</i></span><input type="number" name="shelfLife" min="0" step="1" value="${it.shelfLife == null ? '' : it.shelfLife}"></label>
         </div>
         <label class="check"><input type="checkbox" name="suggest" ${it.noSuggest ? '' : 'checked'}> Suggest it on the shopping list when it runs low or out</label>
+        ${aliasInfo(it)}
         ${it.purchases.length ? `<p class="muted small">Added ${plural(it.purchases.length, 'time')}${G.buyEvery(it) ? `, roughly every ${G.buyEvery(it)} days` : ''}. Last: ${esc(D.fmtDate(it.purchases[it.purchases.length - 1]))}.</p>` : ''}`,
       extra: '<button type="button" class="btn danger ghost" data-del>Forget item</button>',
       onMount(form, close) {
@@ -510,6 +514,16 @@
         toast('Item saved');
       }
     });
+  }
+
+  function aliasInfo(it) {
+    const names = Object.entries(g().aliases || {}).filter(([, v]) => v === it.id).map(([k]) => k);
+    const hist = G.priceHistory(it.id).slice(0, 6);
+    if (!names.length && !hist.length) return '';
+    return `<div class="linked-box">
+      ${names.length ? `<p>🧾 On receipts as: <b>${names.map(esc).join('</b>, <b>')}</b></p>` : ''}
+      ${hist.length ? `<p>💷 Recent prices: ${hist.map((h) => `${esc(h.store)} £${h.unit.toFixed(2)} <small class="muted">(${esc(D.fmtDate(D.fromInput(h.date)))})</small>`).join(' · ')}</p>` : ''}
+    </div>`;
   }
 
   function addListModal() {

@@ -61,7 +61,7 @@
     ['pasta|spaghetti|penne|noodle', '🍝', null, 'g', 500, 'bag', 100, 'cupboard'],
     ['rice', '🍚', null, 'g', 1000, 'bag', 75, 'cupboard'],
     ['flour|sugar|salt', '🧂', null, 'g', 1000, 'bag', 100, 'cupboard'],
-    ['cereal|granola|cornflakes', '🥣', 60, 'g', 500, 'box', 40, 'cupboard'],
+    ['cereal|granola|cornflakes|weetabix|bran flakes|crispies|hoops|muesli', '🥣', 60, 'g', 500, 'box', 40, 'cupboard'],
     ['oats|porridge', '🥣', 180, 'g', 1000, 'bag', 40, 'cupboard'],
     ['beans|soup|tin', '🥫', null, 'pcs', 1, 'tin', 1, 'cupboard'],
     ['crisps', '🥔', 60, 'pcs', 6, 'multipack', 1, 'cupboard'],

@@ -1,4 +1,4 @@
-# 🌿 Chore Tiles
+# 🏡 Our Home (Chore Tiles)
 
 A household app with a Windows 8 "Start screen" tile layout, in sage green and pastels.
 It has two parts, picked from the top menu:
@@ -7,6 +7,23 @@ It has two parts, picked from the top menu:
 - **🧺 Groceries**: what's in the fridge and cupboards, what's running low or needs using up, and a shopping list you can share as an image.
 
 ![Home](docs/hub.png)
+
+The top of every screen is the same:
+1. **Greeting** (Good morning / afternoon / evening ♡ + date).
+2. **Menu row:** big 🏠 Home · Chores · Groceries buttons. It stays stuck to the top as you scroll.
+
+<img src="docs/mobile.png" width="300" alt="On a phone">
+
+## Make it yours: colours & emojis
+
+**Settings → Colours** lets you change every colour in the app: background, cards, side menu, buttons, Home / Chores / Groceries, and the hub tiles.
+Text colours adjust themselves so everything stays readable.
+
+- **Quick themes:** Sage & cream, Blush, Aqua & sky, Khaki & olive, Nude & rouge, Olive night (dark).
+- **Colour picker:** her 12-colour palette, a full **colour chart** (drag to pick any colour), a row of lighter/darker **shades**, a hex box, and recently used colours. It's also used for room and storage tile colours (🎨 swatch).
+- **Menu emojis:** pick the emoji for Home, Chores, Groceries, Settings, Rooms, Due list, History, Storage, Shopping list and Item memory, from a grid or by typing any emoji. Room and storage tiles get the same picker (＋ button).
+
+![Colour picker](docs/colours.png)
 
 ## Chores
 
@@ -50,6 +67,39 @@ Using it:
 
 ![Shopping list](docs/list.png)
 
+### 🧾 Scan receipts (free, on your phone)
+
+**Groceries → Scan a receipt.** Take a photo of a paper receipt, or choose a screenshot of an online order. Free on-device text reading (Tesseract.js) picks out the shop, date, total and each line.
+Nothing is uploaded: the text reader downloads once (about 10 MB) the first time you scan.
+
+- **Receipt abbreviations** are expanded ("CHKN BRST FLLTS" → Chicken breasts).
+- **Own-brand names are recognised.** Aldi and Lidl brands are stripped, so *"Cowbelle SS Milk"* → Milk and *"Flaked Corn Pieces"* → **Cornflakes**.
+- **Clubcard and Nectar prices** are taken off the line above, and repeated lines are merged.
+- **Review screen.** Before anything is saved you can untick lines, fix names (pick from the list to link to a known item), and choose a storage place. Fridge or cupboard is suggested; carrier bags start unticked.
+- **Your fixes are remembered**, so the same receipt line is matched automatically next time, at any shop.
+- **Saving** adds everything to stock with auto use-by dates and logs the prices.
+
+![Receipt review](docs/receipt.png)
+
+### 💷 Spending
+
+- This week, this month vs last month, and your typical week.
+- Bar charts for the last 8 weeks and the last 6 months, plus spend by shop.
+- **Price changes:** items costing more (or less) in the last 30 days than before.
+- **Cheaper at…:** the same item at different shops, e.g. *Cornflakes: Aldi £1.15 · Tesco £2.40, save £1.25 at Aldi*.
+- Every receipt can be opened or deleted. **Add a shop without a receipt** if you just want to log the total.
+
+![Spending](docs/spending.png)
+
+### 🍝 Meals
+
+- **Week planner:** tap a day to set dinner, from recipes, meal-kit recipes, ideas from your stock, or anything you type ("Leftovers", "Takeaway night"). Tonight's meal shows on the home screen.
+- **What can we cook?** 28 built-in everyday recipes plus your own, ranked by how much you already have, with recipes that use up food going off first. **Add missing** puts what you need on the shopping list. **Plan it** puts it on a day.
+- **Meal kits (Gousto, HelloFresh…):** screenshot the order email or paste its text. The app picks out the recipes and delivery day, you check them, and they're planned across the week. The delivery shows on the planner and home screen.
+- **Your own recipes:** ingredients (one per line, `?` for optional), method and a link. You can also *make your own version* of any built-in recipe.
+
+![Meals](docs/meals.png)
+
 ## Run it
 
 Easiest: **double-click `index.html`**. Or serve it with `npm start` (http://localhost:5173) or `python3 -m http.server`.
@@ -63,7 +113,7 @@ Easiest: **double-click `index.html`**. Or serve it with `npm start` (http://loc
 4. Wait about a minute. The link is `https://<you>.github.io/<repo>/`.
 5. On the repo's front page, use **⚙ next to About → tick "Use your GitHub Pages website"** to show the link there.
 
-On a phone, open the link and choose **Add to Home Screen**.
+On a phone, open the link and choose **Add to Home Screen**. It installs with the little green house-and-hearts icon.
 
 (Alternatively, set the Pages source to **GitHub Actions**. Then `.github/workflows/pages.yml` runs the tests and deploys on every push.)
 
@@ -75,14 +125,20 @@ Everything is saved in the browser (`localStorage`) on that device. Two phones *
 
 ```
 index.html             App shell: sidebar, top menu (Home · Chores · Groceries), main view
-css/styles.css         Metro tiles, sage/pastel themes (light + dark), responsive layout
+css/styles.css         Metro tiles, colour variables, pickers, responsive / phone layout
 js/dates.js            Scheduling maths (tested)
 js/foods.js            Typical pack sizes / portions / shelf life for common foods (tested)
 js/store.js            Core data + chores model, persistence, backups
 js/grocery-store.js    Groceries model: places, item memory, stock, list, suggestions
 js/ui.js               Shared helpers: modals, toasts, tile forms, routing
+js/customise.js        Colours, presets, colour-chart picker, emoji picker
+icons/                 App icon (house + hearts) in all sizes
 js/chores.js           Chores screens
 js/groceries.js        Groceries screens + shopping-list image export
+js/receipt-parse.js    Receipt & meal-kit email reading rules: own-brand dupes, abbreviations (tested)
+js/spending.js         Receipt scanning (Tesseract.js OCR) + Spending screen
+js/meals-data.js       Built-in recipes
+js/meals.js            Week planner, meal kits, 'what can we cook?'
 js/app.js              Hub, sidebar, settings, events
 sw.js / manifest       Offline + install to home screen
 tests/                 `npm test`
@@ -90,7 +146,7 @@ tests/                 `npm test`
 
 ## Roadmap ideas
 
-- [ ] Sync between both phones
+- [ ] Sync between both phones (Supabase): next up
 - [ ] Barcode scanning to add groceries
 - [ ] "Who did it" per person
 - [ ] Meal ideas from what's about to go off

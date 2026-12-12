@@ -5,10 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Chore Tiles</title>
   <meta name="description" content="A tile-based household app: chores and groceries.">
-  <meta name="theme-color" content="#a8bf9a">
+  <meta name="theme-color" content="#fbf7ee">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <link rel="icon" href="icons/favicon-32.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Our Home">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body data-theme="cream">
@@ -16,12 +19,12 @@
     <!-- Left column: system management + controls (changes with the section) -->
     <aside class="sidebar" id="sidebar">
       <button class="brand" data-go="">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <img class="brand-mark" src="icons/icon-192.png" alt="" width="46" height="46">
         <span><strong id="hh-name">Our Home</strong><small>chore tiles</small></span>
       </button>
       <div id="side-dynamic"></div>
       <div class="side-foot">
-        <button id="nav-settings" data-go="settings">⚙ Settings</button>
+        <button id="nav-settings" data-go="settings"><i id="side-set-ic">⚙️</i> Settings</button>
         <button data-action="export">⇩ Export backup</button>
         <button data-action="import">⇧ Import backup</button>
         <input type="file" id="import-file" accept="application/json,.json" hidden>
@@ -30,31 +33,41 @@
 
     <!-- Right column: main screen -->
     <main class="main">
-      <header class="topbar">
-        <button class="menu-btn" data-action="toggle-drawer" aria-label="Menu">☰</button>
-        <!-- Top menu: the two management systems -->
+      <!-- Line 1: greeting (always) -->
+      <header class="greet">
+        <div><h1 id="greet-title">Hello ♡</h1><small id="greet-sub"></small></div>
+      </header>
+      <!-- Line 2: menu (always), sticks to the top when scrolling -->
+      <div class="topbar">
+        <button class="menu-btn" data-action="toggle-drawer" aria-label="Open side menu">☰</button>
         <nav class="switcher" aria-label="Sections">
-          <button data-go="" class="sw-home" aria-label="Home">⌂</button>
-          <button data-go="chores" class="sw-chores">🧹 Chores <b id="sw-chores"></b></button>
-          <button data-go="groceries" class="sw-groceries">🧺 Groceries <b id="sw-groceries"></b></button>
+          <button data-go="" class="sw-home" aria-label="Home"><span class="sw-ic" id="sw-home-ic">🏠</span><span class="sw-tx">Home</span></button>
+          <button data-go="chores" class="sw-chores"><span class="sw-ic" id="sw-chores-ic">🧹</span><span class="sw-tx">Chores</span><b id="sw-chores"></b></button>
+          <button data-go="groceries" class="sw-groceries"><span class="sw-ic" id="sw-groceries-ic">🧺</span><span class="sw-tx">Groceries</span><b id="sw-groceries"></b></button>
         </nav>
         <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search" autocomplete="off"></label>
-      </header>
-      <div class="page-head"><h1 id="page-title">Home</h1><small id="page-sub"></small></div>
+      </div>
+      <div class="page-head"><h2 id="page-title"></h2><small id="page-sub"></small></div>
       <section id="view" aria-live="polite"></section>
     </main>
   </div>
   <div class="scrim" data-action="toggle-drawer"></div>
   <div id="modal-root"></div>
+  <div id="picker-root"></div>
   <div id="toast-root" aria-live="polite"></div>
 
   <script src="js/dates.js"></script>
   <script src="js/foods.js"></script>
+  <script src="js/receipt-parse.js"></script>
+  <script src="js/meals-data.js"></script>
   <script src="js/store.js"></script>
   <script src="js/grocery-store.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/customise.js"></script>
   <script src="js/chores.js"></script>
   <script src="js/groceries.js"></script>
+  <script src="js/spending.js"></script>
+  <script src="js/meals.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

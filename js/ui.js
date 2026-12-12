@@ -95,12 +95,12 @@
           <div class="field"><span>Tile colour</span>
             <div class="swatches">
               ${PALETTE.map(([n, c]) => `<button type="button" class="swatch ${c === r.color ? 'on' : ''}" data-color="${c}" style="--c:${c}" title="${n}" aria-label="${n}"></button>`).join('')}
-              <label class="swatch custom" title="Pick any colour"><input type="color" value="${r.color}" aria-label="Custom colour"><span>🎨</span></label>
+              <button type="button" class="swatch custom ${PALETTE.some((p) => p[1] === r.color) ? '' : 'on'}" data-super title="Colour chart: any colour" aria-label="More colours" style="--c:${r.color}"><span>🎨</span></button>
             </div>
             <input type="hidden" name="color" value="${r.color}">
           </div>
           <div class="field"><span>Icon</span>
-            <div class="icons">${ICONS.map((ic) => `<button type="button" class="icon-pick ${ic === r.icon ? 'on' : ''}" data-icon="${ic}">${ic || '∅'}</button>`).join('')}</div>
+            <div class="icons">${(ICONS.includes(r.icon) ? ICONS : ICONS.concat(r.icon)).map((ic) => `<button type="button" class="icon-pick ${ic === r.icon ? 'on' : ''}" data-icon="${ic}">${ic || '∅'}</button>`).join('')}<button type="button" class="icon-pick more" data-more-icons title="All emojis">＋</button></div>
             <input type="hidden" name="icon" value="${esc(r.icon)}">
           </div>
           <div class="field"><span>Tile size</span>
@@ -127,10 +127,22 @@
       const ic = e.target.closest('[data-icon]');
       if (ic) { F('icon').value = ic.dataset.icon; $$('.icon-pick', form).forEach((x) => x.classList.toggle('on', x === ic)); sync(); }
     });
-    $('input[type=color]', form).addEventListener('input', (e) => {
-      F('color').value = e.target.value;
-      $$('.swatch', form).forEach((x) => x.classList.toggle('on', x.classList.contains('custom')));
-      sync();
+    $('[data-super]', form).addEventListener('click', () => {
+      window.UI.pickColor(F('color').value, (c) => {
+        F('color').value = c;
+        $$('.swatch', form).forEach((x) => x.classList.toggle('on', x.dataset.color === c || (x.classList.contains('custom') && !PALETTE.some((p) => p[1] === c))));
+        $('[data-super]', form).style.setProperty('--c', c);
+        sync();
+      }, { title: 'Tile colour' });
+    });
+    $('[data-more-icons]', form).addEventListener('click', () => {
+      window.UI.pickEmoji(F('icon').value, (e) => {
+        F('icon').value = e;
+        let btn = $$('.icon-pick[data-icon]', form).find((b) => b.dataset.icon === e);
+        if (!btn) { btn = document.createElement('button'); btn.type = 'button'; btn.className = 'icon-pick'; btn.dataset.icon = e; btn.textContent = e || '∅'; $('[data-more-icons]', form).before(btn); }
+        $$('.icon-pick', form).forEach((x) => x.classList.toggle('on', x === btn));
+        sync();
+      }, { title: 'Tile icon' });
     });
     form.addEventListener('input', sync);
     form.addEventListener('change', sync);

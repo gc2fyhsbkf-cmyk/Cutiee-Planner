@@ -4,7 +4,8 @@
   const D = window.ChoreDates;
   const S = window.ChoreStore;
   const G = window.Grocery;
-  const { $, $$, esc, inkFor, plural, route, go, openModal, confirmModal, toast, liveFaces, download } = window.UI;
+  const UI = window.UI;
+  const { $, $$, esc, inkFor, plural, route, go, openModal, confirmModal, toast, liveFaces, download } = UI;
   const SECTIONS = { chores: window.Chores, groceries: window.Groceries };
   const view = $('#view');
   let filter = '';
@@ -14,8 +15,9 @@
     get filter() { return filter; },
     matches: (text) => !filter || String(text || '').toLowerCase().includes(filter),
     title(t, sub, search) {
-      $('#page-title').textContent = t;
+      $('#page-title').textContent = t || '';
       $('#page-sub').textContent = sub || '';
+      $('.page-head').hidden = !t;
       $('.search').hidden = !search;
     }
   };
@@ -24,8 +26,11 @@
     const r = route();
     const path = location.hash;
     if (path !== lastPath) { filter = ''; $('#search').value = ''; lastPath = path; }
-    document.body.dataset.theme = S.state.settings.theme === 'olive' ? 'olive' : 'cream';
+    UI.applyLook();
     document.body.dataset.section = r.section;
+    const h = new Date().getHours();
+    $('#greet-title').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + ' ♡';
+    $('#greet-sub').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
     document.body.classList.remove('drawer-open');
     renderTopMenu(r);
     renderSidebar(r);
@@ -40,6 +45,10 @@
       const target = b.dataset.go || 'hub';
       b.classList.toggle('active', target === r.section || (target === '' && r.section === 'hub'));
     });
+    $('#sw-home-ic').textContent = UI.icon('home') || '⌂';
+    $('#sw-chores-ic').textContent = UI.icon('chores');
+    $('#sw-groceries-ic').textContent = UI.icon('groceries');
+    $('#side-set-ic').textContent = UI.icon('settings');
     const c = window.Chores.summary(), g = window.Groceries.summary();
     $('#sw-chores').textContent = c.overdue ? c.overdue : '';
     $('#sw-groceries').textContent = g.soon + g.suggest ? g.soon + g.suggest : '';
@@ -64,8 +73,8 @@
         <button class="stat ${c.overdue ? 'bad' : ''}" data-go="chores/due"><b>${c.overdue}</b><span>chores overdue</span></button>
         <button class="stat ${g.soon ? 'warn' : ''}" data-go="groceries"><b>${g.soon}</b><span>food to use</span></button>
         <button class="stat" data-go="groceries/list"><b>${g.list}</b><span>on the list</span></button></div>`;
-      html += `<nav class="nav"><button data-go="" class="${r.section === 'hub' ? 'active' : ''}"><i>⌂</i> Home</button>
-        <button data-go="chores"><i>🧹</i> Chores</button><button data-go="groceries"><i>🧺</i> Groceries</button></nav>`;
+      html += `<nav class="nav"><button data-go="" class="${r.section === 'hub' ? 'active' : ''}"><i>${esc(UI.icon('home'))}</i> Home</button>
+        <button data-go="chores"><i>${esc(UI.icon('chores'))}</i> Chores</button><button data-go="groceries"><i>${esc(UI.icon('groceries'))}</i> Groceries</button></nav>`;
     }
     $('#side-dynamic').innerHTML = html;
     $('#hh-name').textContent = S.state.settings.householdName || 'Our Home';
@@ -74,8 +83,7 @@
 
   /* ---------------- hub: the two big tiles ---------------- */
   function viewHub() {
-    const h = new Date().getHours();
-    ctx.title((h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + ' ♡', new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), false);
+    ctx.title('', '', false);
     const c = window.Chores.summary(), g = window.Groceries.summary();
     const choreFaces = c.rooms ? [
       `<strong>${c.overdue ? plural(c.overdue, 'job') + ' overdue' : 'Nothing overdue ✓'}</strong><span>${c.today} due today · ${c.week} this week</span>`
@@ -83,26 +91,29 @@
       : ['<strong>Set up your rooms</strong><span>Tap to start</span>'];
     const sug = G.suggestions();
     const soon = G.useSoon().map((b) => ({ b, it: G.getItem(b.itemId) })).filter((x) => x.it);
+    const kit = window.Meals.nextKit();
+    const tonight = window.Meals.tonight();
     const grocFaces = g.places ? [
       `<strong>${plural(g.list, 'item')} on the list</strong><span>${g.suggest ? `${g.suggest} suggested to restock` : 'Nothing running low'}</span>`
-    ].concat(soon.slice(0, 2).map((x) => `<strong>${esc(x.it.emoji)} ${esc(x.it.name)}</strong><span>${esc(G.expiryInfo(x.b.expiry).label)}</span>`))
+    ].concat(kit ? [`<strong>📦 ${esc(kit.provider)} arriving</strong><span>${esc(D.fromInput(kit.delivery).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }))}</span>`] : [])
+      .concat(soon.slice(0, 2).map((x) => `<strong>${esc(x.it.emoji)} ${esc(x.it.name)}</strong><span>${esc(G.expiryInfo(x.b.expiry).label)}</span>`))
       .concat(sug.slice(0, 2).map((x) => `<strong>${esc(x.item.emoji)} ${esc(x.item.name)}?</strong><span>${esc(x.reason)}</span>`))
       : ['<strong>Set up your fridge &amp; cupboards</strong><span>Tap to start</span>'];
     view.innerHTML = `
       <div class="hub">
-        <button class="tile hub-tile" data-go="chores" style="--tile:#a8bf9a;--tile-ink:${inkFor('#a8bf9a')};--i:0">
-          <span class="tile-icon">🧹</span>${c.overdue ? `<span class="tile-badge bad">${c.overdue}</span>` : c.rooms ? '<span class="tile-badge ok">✓</span>' : ''}
+        <button class="tile hub-tile" data-go="chores" style="--tile:var(--c-chores);--tile-ink:var(--c-chores-ink);--i:0">
+          <span class="tile-icon">${esc(UI.icon('chores'))}</span>${c.overdue ? `<span class="tile-badge bad">${c.overdue}</span>` : c.rooms ? '<span class="tile-badge ok">✓</span>' : ''}
           ${liveFaces(choreFaces)}<span class="tile-name">Chores</span>
         </button>
-        <button class="tile hub-tile" data-go="groceries" style="--tile:#f2b2c2;--tile-ink:${inkFor('#f2b2c2')};--i:1">
-          <span class="tile-icon">🧺</span>${g.soon ? `<span class="tile-badge warn">${g.soon}</span>` : ''}
+        <button class="tile hub-tile" data-go="groceries" style="--tile:var(--c-groceries);--tile-ink:var(--c-groceries-ink);--i:1">
+          <span class="tile-icon">${esc(UI.icon('groceries'))}</span>${g.soon ? `<span class="tile-badge warn">${g.soon}</span>` : ''}
           ${liveFaces(grocFaces)}<span class="tile-name">Groceries</span>
         </button>
       </div>
       <div class="hub-mini">
-        <button class="tile" data-go="groceries/list" style="--tile:#b3e2da;--tile-ink:#34382b;--i:2"><span class="tile-icon">🛒</span><span class="tile-name">Shopping list${g.list ? ` · ${g.list}` : ''}</span></button>
-        <button class="tile" data-go="chores/due" style="--tile:#d8cea3;--tile-ink:#34382b;--i:3"><span class="tile-icon">⏰</span><span class="tile-name">Due list</span></button>
-        <button class="tile" data-go="settings" style="--tile:#e3c6b4;--tile-ink:#34382b;--i:4"><span class="tile-icon">⚙️</span><span class="tile-name">Settings</span></button>
+        <button class="tile" data-go="groceries/list" style="--tile:var(--c-list);--tile-ink:var(--c-list-ink);--i:2"><span class="tile-icon">${esc(UI.icon('list'))}</span><span class="tile-name">Shopping list${g.list ? ` · ${g.list}` : ''}</span></button>
+        <button class="tile" data-go="chores/due" style="--tile:var(--c-due);--tile-ink:var(--c-due-ink);--i:3"><span class="tile-icon">${esc(UI.icon('due'))}</span><span class="tile-name">Due list</span></button>
+        <button class="tile tile-tonight" data-go="groceries/meals" style="--tile:var(--c-setTile);--tile-ink:var(--c-setTile-ink);--i:4"><span class="tile-icon">${esc(UI.icon('meals'))}</span><span class="tile-name">${tonight ? `Tonight: ${esc(tonight.name)}` : 'Plan tonight\'s dinner'}</span></button>
       </div>`;
   }
 
@@ -114,18 +125,13 @@
       <form class="panel settings" id="settings-form">
         <h3>Household</h3>
         <label class="field"><span>Name</span><input name="householdName" maxlength="30" value="${esc(s.householdName)}"></label>
-        <div class="field"><span>Theme</span>
-          <div class="seg">
-            <label><input type="radio" name="theme" value="cream" ${s.theme !== 'olive' ? 'checked' : ''}><span>🌿 Sage &amp; cream (light)</span></label>
-            <label><input type="radio" name="theme" value="olive" ${s.theme === 'olive' ? 'checked' : ''}><span>🫒 Olive night (dark)</span></label>
-          </div>
-        </div>
         <h3>Chores</h3>
         <label class="check"><input type="checkbox" name="askLevel" ${s.askLevel ? 'checked' : ''}> Ask how thorough the clean was each time</label>
         <label class="field"><span>Default cleaning level</span>
           <select name="defaultLevel">${S.LEVELS.map((l) => `<option value="${l.id}" ${l.id === s.defaultLevel ? 'selected' : ''}>${l.emoji} ${l.label}</option>`).join('')}</select>
         </label>
       </form>
+      ${appearancePanel()}
       <div class="panel settings">
         <h3>Your data</h3>
         <p class="muted">Everything is saved in this browser on this device. To copy it to another phone, export a backup here and import it there.</p>
@@ -146,11 +152,39 @@
       const fd = new FormData(form);
       S.updateSettings({
         householdName: String(fd.get('householdName') || '').trim().slice(0, 30) || 'Our Home',
-        theme: fd.get('theme'), askLevel: !!fd.get('askLevel'), defaultLevel: fd.get('defaultLevel')
+        askLevel: !!fd.get('askLevel'), defaultLevel: fd.get('defaultLevel')
       });
       toast('Settings saved');
     });
   }
+
+  /* ---------------- appearance ---------------- */
+  function appearancePanel() {
+    const L = UI.look();
+    return `
+      <div class="panel settings" id="appearance">
+        <h3>Colours</h3>
+        <p class="muted">Tap any colour to change it, using the palette or the colour chart. Text colours adjust themselves so everything stays readable.</p>
+        <div class="field"><span>Quick themes</span>
+          <div class="presets-row">${Object.entries(UI.PRESETS).map(([name, p]) => `
+            <button type="button" class="preset" data-action="apply-preset" data-name="${esc(name)}" style="background:${p.bg};color:${UI.lum(p.bg) < 0.45 ? '#eef0e4' : '#33372b'}">
+              <span class="preset-sw">${['side', 'chores', 'groceries', 'list', 'accent'].map((k) => `<i style="background:${p[k]}"></i>`).join('')}</span>${esc(name)}</button>`).join('')}
+          </div>
+        </div>
+        <div class="slots">${UI.LOOK_SLOTS.map(([k, label]) => `
+          <button type="button" class="slot" data-action="pick-look" data-slot="${k}">
+            <i style="background:${L[k]}"></i><span>${label}<small>${L[k]}</small></span></button>`).join('')}
+        </div>
+        <h3>Menu emojis</h3>
+        <p class="muted">Pick the emoji shown for each menu, button and tile.</p>
+        <div class="slots">${UI.ICON_SLOTS.map(([k, label]) => `
+          <button type="button" class="slot" data-action="pick-icon" data-key="${k}">
+            <em>${esc(UI.icon(k)) || '∅'}</em><span>${label}</span></button>`).join('')}
+        </div>
+        <div class="row mt"><button class="btn" data-action="reset-look">Reset colours &amp; emojis</button></div>
+      </div>`;
+  }
+  function setLook(patch) { S.state.settings.look = Object.assign({}, UI.look(), patch); delete S.state.settings.theme; S.save(); }
 
   /* ---------------- backup ---------------- */
   function exportData() {
@@ -172,16 +206,33 @@
     'export': exportData,
     'import': () => $('#import-file').click(),
     'reset': () => confirmModal('Erase everything?', 'All rooms, jobs, groceries and history will be deleted from this device. Export a backup first if you might want it.', 'Erase', () => { S.reset(); go(''); }),
-    'toggle-drawer': () => document.body.classList.toggle('drawer-open')
+    'toggle-drawer': () => document.body.classList.toggle('drawer-open'),
+    'pick-look': (el) => {
+      const k = el.dataset.slot;
+      const label = (UI.LOOK_SLOTS.find((x) => x[0] === k) || [])[1];
+      UI.pickColor(UI.look()[k], (c) => { setLook({ [k]: c }); toast(label + ' colour saved'); }, {
+        title: label + ' colour',
+        onPreview: (c) => { const L = UI.look(); S.state.settings.look = Object.assign({}, L, { [k]: c }); UI.applyLook(); S.state.settings.look = L; }
+      });
+    },
+    'pick-icon': (el) => {
+      const k = el.dataset.key;
+      const label = (UI.ICON_SLOTS.find((x) => x[0] === k) || [])[1];
+      UI.pickEmoji(UI.icon(k), (e) => { S.state.settings.icons = Object.assign({}, S.state.settings.icons, { [k]: e }); S.save(); toast(label + ' emoji saved'); }, { title: label + ' emoji' });
+    },
+    'apply-preset': (el) => { setLook(Object.assign({}, UI.PRESETS[el.dataset.name])); toast(el.dataset.name + ' applied'); },
+    'reset-look': () => confirmModal('Reset colours & emojis?', 'Everything goes back to the original sage & cream look and default emojis. Your data is not touched.', 'Reset', () => {
+      S.state.settings.look = {}; S.state.settings.icons = {}; delete S.state.settings.theme; S.save(); toast('Look reset');
+    })
   };
 
   /* ---------------- events ---------------- */
   document.addEventListener('click', (e) => {
-    if (e.target.closest('#modal-root')) return;
+    if (e.target.closest('#modal-root, #picker-root')) return;
     const a = e.target.closest('[data-action]');
     if (a) {
       const name = a.dataset.action;
-      const fn = appActions[name] || window.Chores.actions[name] || window.Groceries.actions[name];
+      const fn = appActions[name] || window.Chores.actions[name] || window.Groceries.actions[name] || window.Spending.actions[name] || window.Meals.actions[name];
       if (fn) fn(a, e);
       return;
     }

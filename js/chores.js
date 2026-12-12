@@ -27,7 +27,7 @@
     const s = summary();
     return {
       stats: [[s.overdue, 'overdue', 'bad', 'chores/due'], [s.today, 'due today', 'warn', 'chores/due'], [s.week, 'this week', '', 'chores/due']],
-      nav: [['chores', '▦', 'Rooms'], ['chores/due', '⏰', 'Due list'], ['chores/history', '↺', 'History']],
+      nav: [['chores', window.UI.icon('rooms'), 'Rooms'], ['chores/due', window.UI.icon('due'), 'Due list'], ['chores/history', window.UI.icon('history'), 'History']],
       quick: [['add-room', '＋ Add room'], ['add-job', '＋ Add job']]
     };
   }
