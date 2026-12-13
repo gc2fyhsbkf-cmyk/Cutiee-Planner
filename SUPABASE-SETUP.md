@@ -38,16 +38,25 @@ Done when the bottom says **Success. No rows returned**. Running it twice is fin
 
 ## Step 3: Copy the Project URL and the Publishable key
 
-Paste both into a note for step 5.
+You don't have to copy them neatly. In step 5 there's one box in the app you paste everything into, and it picks out what it needs and shows a green tick for each. On a computer, paste them into a message to yourself so you can copy them again on your phone.
 
-| What | Looks like | Where |
-| --- | --- | --- |
-| **Project URL** | `https://abcdefghijklmnop.supabase.co` | Tap **Connect** at the top of the project. Or **Project Settings** (gear, bottom-left), then **Data API**. |
-| **Publishable key** | `sb_publishable_…` | Same **Connect** box. Or **Project Settings**, then **API Keys**, then **Publishable key**, then copy (tap **Create new API keys** first if there isn't one). |
+### 3a. Project URL: the Connect box, Framework tab
 
-- **Only ever copy the Publishable key.** Never copy anything called **secret** (`sb_secret_…`) or **service_role**. The app refuses those anyway.
-- The publishable key is meant to live inside apps. It's safe because the step 2 script locks the data down to members only.
-- Can't find the URL? Your browser's address bar in Supabase shows `/project/abcdefghijklmnop`. The URL is `https://` + that code + `.supabase.co`. The app also accepts just the code.
+1. At the very top of your project page, tap **Connect**. A panel called **Connect to your project** opens.
+2. It has a row of five boxes: Framework, Server, Direct, ORM, MCP. Tap the **first** one, **Framework** (*Use a client library*). Ignore the other four.
+3. Lower down there's a dark box of code text. Somewhere in it is an address ending `.supabase.co`. Copy the whole box (its copy button, or select all and copy). The app finds the address itself.
+
+Copied from the wrong tab? It usually still works: the app can also read the project code out of the Direct and ORM text.
+
+### 3b. Publishable key: Project Settings, API Keys
+
+1. Close the Connect panel (**X**, top right).
+2. At the **bottom** of the left-hand menu, tap the **gear icon** (**Project Settings**).
+3. In the settings menu, tap **API Keys**.
+4. In the **Publishable key** section (the value starts `sb_publishable_`), tap the copy icon.
+5. No publishable key there? Tap **Create new API keys** first, then copy.
+
+Don't copy anything from **Secret keys**. If one is pasted by mistake, the app ignores it and warns you.
 
 ## Step 4: Turn off "Confirm email"
 
@@ -68,7 +77,7 @@ Whatever is on this phone becomes the shared home.
 
 1. Open the app **from the Home Screen icon**.
 2. **☰**, then **Settings**, then scroll to **Share between phones**.
-3. Under **Setting it up on the first phone**, paste the **Project URL** and **Publishable key**. Tap **Connect**.
+3. Under **Setting it up on the first phone**, paste everything you copied in step 3 into the big box, both bits one after the other. Wait for two green ticks (**Project URL** and **Publishable key**), then tap **Connect**.
 4. Type **your name** (shown on the other phone, e.g. *"Sam added milk"*), your **email**, and a **new password** of 6+ characters (save it).
 5. **Create account**.
 6. **Start our shared home**, and wait a few seconds while it uploads.
@@ -128,4 +137,58 @@ If you both change the same thing while one phone is offline, the last change to
 - **Backups:** no automatic backups on the free plan. Do **Settings**, then **Export backup** monthly.
 - **Extra lock (optional, after you've both joined):** Supabase, then **Authentication**, then **Sign In / Providers**, then switch off **Allow new users to sign up**.
 - **New phone later:** Home Screen, then Settings, then Share between phones, then paste a fresh setup code and **Sign in** with your existing email and password.
-- **Lock-screen notifications** aren't switched on yet. They need one more small Supabase piece and can be added later.
+- **Lock-screen notifications:** see Part 2 below.
+
+# Part 2: Phone notifications
+
+About 10 minutes, once. Afterwards each phone can buzz when the other person adds to the shopping list or does a chore, when something runs low or out, and with a morning summary (chores due, food to use today, what's low, tonight's meal). Do Part 1 first, and upload the newest zip to GitHub (it adds `supabase/notifications.sql` and `supabase/functions/notify/index.ts`).
+
+Each iPhone needs **iOS 16.4 or newer** (Settings, then General, then About) and must use the app from its **Home Screen icon**.
+
+## N1. Run the notifications script
+
+1. GitHub: **supabase**, then **notifications.sql**, then **Copy raw file**.
+2. Supabase: **SQL Editor**, then **+ New query**, paste, then **Run** (if warned, **Run this query**).
+3. Done when it says **Success. No rows returned**.
+
+## N2. Add the "notify" function
+
+1. GitHub: **supabase**, then **functions**, then **notify**, then **index.ts**, then **Copy raw file**.
+2. Supabase left menu: **Edge Functions**, then **Deploy a new function**, then **Via Editor**.
+3. Delete all the example code and paste the copied file instead.
+4. Name the function exactly `notify` (all lowercase).
+5. **Deploy function** and wait until it's deployed.
+
+It creates its own keys, so there's nothing else to copy.
+
+## N3. Switch off "Verify JWT" for that function
+
+The morning summary is started by a timer, not a signed-in person, and Supabase's default check would block it. The function checks every request itself.
+
+1. **Edge Functions**, then tap **notify**, then the **Details** tab.
+2. Switch **Verify JWT** (may say *Verify JWT with legacy secret* / *Enforce JWT verification*) **off**.
+3. **Save** if there's a save button.
+
+Skipping this still lets "Sam added milk" alerts work, but not morning summaries. The app warns you in Settings if it's still on.
+
+## N4. Turn notifications on, on each phone
+
+1. Home Screen app, then **Settings**, then **Share between phones**.
+2. **Notifications on this phone**, then **Turn on notifications**, then **Allow**.
+3. **Send me a test**, then lock the phone. It should arrive within seconds.
+4. Tick what you want and pick the morning summary time (UK time).
+
+| Notification | When | Who gets it |
+| --- | --- | --- |
+| Shopping list | One of you adds something | The other person |
+| Chores | One of you ticks off a chore | The other person |
+| Running low | Using something takes it below its "low" level, or it runs out | The other person |
+| Morning summary | Your chosen time, only if there's something to say | Each phone that has it ticked |
+
+**If it isn't working**
+
+- No "Allow" pop-up: you're in Safari. Open the app from the Home Screen icon.
+- Tapped Don't Allow: iPhone **Settings**, then **Notifications**, then **Our Home**, then **Allow Notifications**, then **Turn on notifications** again.
+- "The notify function isn't set up yet": redo N2, and check the name is exactly `notify`.
+- Warning about morning summaries: do N3, then **Turn on notifications** again.
+- Test "sent" but nothing appears: check Focus or Do Not Disturb, and lock the phone (iPhone hides them while you're in the app).

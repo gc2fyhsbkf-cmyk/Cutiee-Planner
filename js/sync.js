@@ -98,6 +98,7 @@
     try {
       const cur = records(S.state);
       const snap = store.get(SNAP, {});
+      const before = Object.assign({}, snap);
       const rows = [];
       cur.forEach((v, k) => { const j = stable(v); if (snap[k] !== j) { const [kind, ...rest] = k.split('|'); rows.push({ k, j, row: { household_id: cfg.householdId, kind, id: rest.join('|'), data: v, deleted: false, device: cfg.device } }); } });
       Object.keys(snap).forEach((k) => { if (!cur.has(k)) { const [kind, ...rest] = k.split('|'); rows.push({ k, j: null, row: { household_id: cfg.householdId, kind, id: rest.join('|'), data: null, deleted: true, device: cfg.device } }); } });
@@ -109,7 +110,7 @@
         chunk.forEach((x) => { if (x.j === null) delete s2[x.k]; else s2[x.k] = x.j; });
         store.set(SNAP, s2);
       }
-      if (rows.length) { lastSync = new Date().toISOString(); }
+      if (rows.length) { lastSync = new Date().toISOString(); try { tellOthers(rows, before, cur); } catch (e) { /* never block syncing */ } }
       if (state === 'offline') setState('live');
     } catch (e) {
       lastError = e.message || String(e);
@@ -120,6 +121,122 @@
       if (pushAgain) { pushAgain = false; schedulePush(); }
     }
   }
+  /* ---------------- notifications ---------------- */
+  /** After our own changes are saved, tell the other person's phones about the interesting ones. */
+  function tellOthers(rows, before, cur) {
+    if (!Object.keys(before).length) return; // first upload of a home: nothing to announce
+    const me = cfg.displayName || 'Someone';
+    const added = [], done = [], low = [];
+    rows.forEach(({ k, row }) => {
+      if (row.deleted || !row.data) return;
+      if (row.kind === 'list' && !before[k]) {
+        const it = row.data.itemId && window.Grocery.getItem(row.data.itemId);
+        added.push(it ? it.name : row.data.name);
+      }
+      if (row.kind === 'task' && before[k]) {
+        try { if ((row.data.history || []).length > (JSON.parse(before[k]).history || []).length) done.push(row.data.name); } catch (e) { /* ignore */ }
+      }
+    });
+    if (rows.some((x) => x.row.kind === 'stock')) {
+      const totals = (src) => { const t = {}; Object.entries(src).forEach(([k, v]) => { if (!k.startsWith('stock|')) return; const d = typeof v === 'string' ? JSON.parse(v) : v; t[d.itemId] = (t[d.itemId] || 0) + (Number(d.qty) || 0); }); return t; };
+      const was = totals(before), now = totals(Object.fromEntries(cur));
+      window.Grocery.data.items.forEach((it) => {
+        if (it.noSuggest || !(it.id in was)) return;
+        const a = was[it.id] || 0, b = now[it.id] || 0;
+        if (a > it.lowAt && b <= it.lowAt) low.push(b ? `${it.name} is running low (${window.Grocery.fmtAmount(it.unit, b)} left)` : `${it.name} has run out`);
+      });
+    }
+    const list = (a) => (a.length > 3 ? a.slice(0, 3).join(', ') + ` and ${a.length - 3} more` : a.join(', '));
+    if (added.length) notify('list', '🛒 Shopping list', `${me} added ${list(added)}`, 'list');
+    if (done.length) notify('chores', '✓ Chores', `${me} did ${list(done)}`, 'chores');
+    if (low.length) notify('low', '🥛 Running low', low.join(' · '), 'low');
+  }
+  function notify(kind, title, text, tag) {
+    if (!sb || !isConnected()) return;
+    try { sb.functions.invoke('notify', { body: { action: 'event', household_id: cfg.householdId, kind, title, text, tag } }).catch(() => {}); } catch (e) { /* notifications are a bonus */ }
+  }
+
+  const PUSH_DEFAULTS = { list: true, chores: true, low: true, daily: true, hour: 8 };
+  const pushPrefs = () => Object.assign({}, PUSH_DEFAULTS, cfg.pushPrefs || {});
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  function pushSupport() {
+    if (location.protocol === 'file:') return 'Notifications only work once the app is on the web (your GitHub Pages link).';
+    if (isIOS() && !standalone()) return 'Open the app from its Home Screen icon (not Safari) to turn on notifications.';
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'This phone or browser can\'t do notifications. On iPhone you need iOS 16.4 or newer.';
+    if (Notification.permission === 'denied') return 'Notifications are blocked for this app. On iPhone: Settings → Notifications → Our Home → Allow Notifications, then come back here.';
+    return '';
+  }
+  const b64ToBytes = (b) => { const t = b.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b.length + 3) % 4); const s2 = atob(t); return Uint8Array.from(s2, (c) => c.charCodeAt(0)); };
+
+  async function savePushSub(sub) {
+    const { error } = await sb.from('push_subs').upsert({ endpoint: sub.endpoint, household_id: cfg.householdId, sub: sub.toJSON ? sub.toJSON() : sub, prefs: pushPrefs(), updated_at: new Date().toISOString() }, { onConflict: 'endpoint' });
+    if (error) throw error;
+  }
+  async function turnOnPush() {
+    const why = pushSupport();
+    if (why) throw new Error(why);
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error('Notifications weren\'t allowed. If you tapped Don\'t Allow: iPhone Settings → Notifications → Our Home → Allow Notifications.');
+    const { data, error } = await sb.functions.invoke('notify', { body: { action: 'key' } });
+    if (error || !data || !data.publicKey) throw new Error('The notify function isn\'t set up yet. Do Part 2 of the guide (steps N1–N3).');
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) { const same = sub.options && sub.options.applicationServerKey && btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') === data.publicKey; if (!same) { await sub.unsubscribe(); sub = null; } }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(data.publicKey) });
+    await savePushSub(sub);
+    cfg.pushOn = true; cfg.timerOk = !!data.timerOk; saveCfg();
+  }
+  async function turnOffPush() {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) { await sb.from('push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+    } catch (e) { /* already off */ }
+    cfg.pushOn = false; saveCfg();
+  }
+  async function refreshPush() {
+    // keep this phone's settings on the server, and notice if iOS dropped the subscription
+    if (!cfg.pushOn || pushSupport()) return;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (!sub) { cfg.pushOn = false; saveCfg(); rerender(); return; }
+      await savePushSub(sub);
+    } catch (e) { /* try again next time */ }
+  }
+
+  function notifyPanel() {
+    const why = pushSupport();
+    const p = pushPrefs();
+    if (!cfg.pushOn) {
+      return `<div class="notif"><h4>🔔 Notifications on this phone</h4>
+        ${why ? `<p class="muted">${esc(why)}</p>` : `<p class="muted">Get a buzz when the other person adds to the shopping list or does a chore, when something runs low, plus a morning summary. Needs Part 2 of the setup guide done once (in Supabase).</p>
+        <button class="btn primary" data-action="push-on">🔔 Turn on notifications</button>`}</div>`;
+    }
+    const hours = Array.from({ length: 17 }, (_, i) => i + 5);
+    return `<div class="notif"><h4>🔔 Notifications on this phone: on</h4>
+      ${cfg.timerOk === false ? '<p class="sync-msg bad">⚠️ Morning summaries can\'t run yet: in Supabase, switch off <b>Verify JWT</b> for the notify function (guide step N3), then tap Turn on notifications again.</p>' : ''}
+      <label class="check"><input type="checkbox" data-pref="list" ${p.list ? 'checked' : ''}> When the other person adds to the shopping list</label>
+      <label class="check"><input type="checkbox" data-pref="chores" ${p.chores ? 'checked' : ''}> When the other person does a chore</label>
+      <label class="check"><input type="checkbox" data-pref="low" ${p.low ? 'checked' : ''}> When something runs low or runs out</label>
+      <label class="check"><input type="checkbox" data-pref="daily" ${p.daily ? 'checked' : ''}> Morning summary at
+        <select data-pref="hour" class="inline-select">${hours.map((h) => `<option value="${h}" ${h === Number(p.hour) ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('')}</select></label>
+      <p class="muted small">Morning summary: chores due, food to use today, what's running low, and tonight's meal. Nothing is sent if there's nothing to say.</p>
+      <div class="row">
+        <button class="btn" data-action="push-test">Send me a test</button>
+        <button class="btn" data-action="push-preview">Preview morning summary</button>
+        <button class="btn danger ghost" data-action="push-off">Turn off</button>
+      </div></div>`;
+  }
+  document.addEventListener('change', (e) => {
+    const k = e.target.dataset && e.target.dataset.pref;
+    if (!k) return;
+    cfg.pushPrefs = Object.assign(pushPrefs(), { [k]: e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value) });
+    saveCfg();
+    refreshPush().then(() => toast('Notification settings saved'));
+  });
+
   async function pullAll() {
     const out = [];
     for (let from = 0; ; from += 1000) {
@@ -226,7 +343,7 @@
     if (!cfg.url || !cfg.key) return;
     try {
       await client();
-      if (isConnected()) { await syncNow(); subscribe(); }
+      if (isConnected()) { await syncNow(); subscribe(); refreshPush(); }
       rerender();
     } catch (e) { lastError = e.message; setState('offline'); }
   }
@@ -237,6 +354,25 @@
     if (/^eyJ/.test(k)) { try { return JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role !== 'anon'; } catch (e) { return true; } }
     return false;
   }
+  /** Find the Project URL and publishable key anywhere in pasted text (Connect box, .env lines, settings pages). */
+  function sniff(text) {
+    const t = String(text || '');
+    let url = (t.match(/https:\/\/([a-z0-9]{15,30})\.supabase\.(co|in)/i) || [])[0] || '';
+    if (!url) { const ref = (t.match(/postgres\.([a-z0-9]{15,30})[:@]/i) || t.match(/db\.([a-z0-9]{15,30})\.supabase/i) || t.match(/project\/([a-z0-9]{15,30})\b/i) || [])[1]; if (ref) url = `https://${ref}.supabase.co`; }
+    let key = (t.match(/sb_publishable_[A-Za-z0-9_-]+/) || [])[0] || '';
+    if (!key) { const jwts = t.match(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g) || []; key = jwts.find((j) => !isSecretKey(j)) || ''; }
+    return { url, key, secret: /sb_secret_/.test(t) };
+  }
+  document.addEventListener('input', (e) => {
+    if (e.target.id !== 'sy-blob') return;
+    const f = sniff(e.target.value);
+    const box = document.getElementById('sy-found');
+    if (f.url) document.getElementById('sy-url').value = f.url;
+    if (f.key) document.getElementById('sy-key').value = f.key;
+    box.innerHTML = `<li class="${f.url ? 'yes' : 'no'}">Project URL: ${f.url ? '✓ ' + esc(f.url) : 'not found yet'}</li>
+      <li class="${f.key ? 'yes' : 'no'}">Publishable key: ${f.key ? '✓ found (' + esc(f.key.slice(0, 18)) + '…)' : 'not found yet. See step 3b of the guide'}</li>
+      ${f.secret ? '<li class="no">⚠️ That text has a SECRET key in it. It has been ignored. Don\'t paste secret keys anywhere.</li>' : ''}`;
+  });
   const URL_RE = /^https:\/\/[a-z0-9-]+\.supabase\.(co|in)\/?$/i;
   function cleanUrl(u) { u = String(u || '').trim().replace(/\/+$/, ''); if (/^[a-z0-9]{15,30}$/i.test(u)) u = `https://${u}.supabase.co`; return u; }
 
@@ -275,8 +411,13 @@
         <p class="muted">Use the app on both your phones, with changes showing up on the other phone straight away. It's free with Supabase. Follow the setup guide (SUPABASE-SETUP.md in the project). It takes about 15 minutes, once.</p>
         <div class="sync-choice">
           <details class="sync-step" open><summary><b>Setting it up on the first phone</b></summary>
-            <label class="field"><span>Project URL (looks like https://abcd….supabase.co)</span><input id="sy-url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://xxxxxxxx.supabase.co"></label>
-            <label class="field"><span>Publishable key (starts sb_publishable_…)</span><input id="sy-key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sb_publishable_…"></label>
+            <label class="field"><span>Paste what you copied from Supabase here. A whole block of text is fine: the app picks out the two bits it needs.</span>
+              <textarea id="sy-blob" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste here…"></textarea></label>
+            <ul class="sy-found" id="sy-found"><li class="no">Project URL: not found yet</li><li class="no">Publishable key: not found yet</li></ul>
+            <details class="more"><summary>Or type them in separately</summary>
+              <label class="field"><span>Project URL (https://….supabase.co, or just the project code)</span><input id="sy-url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://xxxxxxxx.supabase.co"></label>
+              <label class="field"><span>Publishable key (starts sb_publishable_)</span><input id="sy-key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sb_publishable_…"></label>
+            </details>
             <button class="btn primary" data-action="sync-connect">Connect</button>
           </details>
           <details class="sync-step"><summary><b>I've been sent a setup code</b> (second phone)</summary>
@@ -318,7 +459,8 @@
           <button class="btn" data-action="sync-now">↻ Sync now</button>
           <button class="btn ghost" data-action="sync-signout">Sign out</button>
           <button class="btn danger ghost" data-action="sync-leave">Stop sharing on this phone</button>
-        </div>`;
+        </div>
+        ${notifyPanel()}`;
     }
     return `<div class="panel settings" id="sync-panel"><h3>📱 Share between phones</h3>${body}<p class="sync-msg" id="sy-msg" hidden></p></div>`;
   }
@@ -352,7 +494,10 @@
 
   const actions = {
     'sync-connect': (el) => busy(el, async () => {
-      const url = cleanUrl(val('sy-url')), key = val('sy-key');
+      const f = sniff(val('sy-blob'));
+      const url = cleanUrl(f.url || val('sy-url')), key = f.key || val('sy-key');
+      if (!url && !key) throw new Error('Paste the text from Supabase into the box first (step 3 of the guide).');
+      if (!key) throw new Error('Got the Project URL ✓ but not the publishable key yet. Do step 3b of the guide and paste that too (you can paste both into the box, one after the other).');
       if (!URL_RE.test(url)) throw new Error('The Project URL should look like https://abcdefgh.supabase.co (Step 3 of the guide).');
       if (!/^(sb_publishable_|eyJ)/.test(key) || isSecretKey(key)) throw new Error('That isn\'t the publishable key. It starts with sb_publishable_ (Step 3 of the guide). Never use a secret or service_role key.');
       cfg.url = url; cfg.key = key; saveCfg(); sb = null;
@@ -423,11 +568,24 @@
       try { await sb.auth.signOut(); } catch (e) { /* offline is fine */ }
       cfg = { device: cfg.device }; saveCfg(); store.set(SNAP, {}); sb = null; user = null; setState('off'); rerender();
     }),
+    'push-on': (el) => busy(el, async () => { await turnOnPush(); rerender(); toast(cfg.timerOk === false ? 'Notifications on, but see the warning about morning summaries' : 'Notifications are on 🔔'); }),
+    'push-off': (el) => busy(el, async () => { await turnOffPush(); rerender(); toast('Notifications off for this phone'); }),
+    'push-test': (el) => busy(el, async () => {
+      const { data, error } = await sb.functions.invoke('notify', { body: { action: 'test' } });
+      if (error) throw new Error('The notify function didn\'t answer. Check guide steps N1–N3.');
+      msg(data && data.sent ? 'Test sent: it should pop up in a few seconds. (On iPhone, lock the screen or leave the app to see it.)' : 'Nothing was sent: try Turn off, then Turn on notifications again.', !!(data && data.sent));
+    }),
+    'push-preview': (el) => busy(el, async () => {
+      const { error } = await sb.functions.invoke('notify', { body: { action: 'summary-now' } });
+      if (error) throw new Error('The notify function didn\'t answer. Check guide steps N1–N3.');
+      msg('Preview sent.', true);
+    }),
     'sync-forget': () => { cfg = { device: cfg.device }; saveCfg(); sb = null; user = null; rerender(); }
   };
 
   S.subscribe(schedulePush);
   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { try { if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch (e) { /* optional */ } }
     if (document.visibilityState === 'visible' && isConnected()) { syncNow(); if (!channel || channel.state !== 'joined') subscribe(); }
   });
   window.addEventListener('online', () => { if (isConnected()) syncNow(); });

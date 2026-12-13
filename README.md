@@ -141,6 +141,8 @@ js/meals-data.js       Built-in recipes
 js/meals.js            Week planner, meal kits, 'what can we cook?'
 js/sync.js             Two-phone sharing via Supabase (optional)
 supabase/setup.sql     Database script for Supabase (paste into SQL Editor)
+supabase/notifications.sql        Notifications add-on script
+supabase/functions/notify/index.ts  Edge Function that sends notifications (Web Push, morning summary)
 js/app.js              Hub, sidebar, settings, events
 sw.js / manifest       Offline + install to home screen
 tests/                 `npm test`
@@ -149,7 +151,7 @@ tests/                 `npm test`
 ## Roadmap ideas
 
 - [x] Sync between both phones (Supabase)
-- [ ] Lock-screen notifications
+- [x] Lock-screen notifications (Part 2 of SUPABASE-SETUP.md)
 - [ ] Barcode scanning to add groceries
 - [ ] "Who did it" per person
 - [ ] Meal ideas from what's about to go off

@@ -577,6 +577,12 @@ input.pk-type { flex: 1; min-width: 150px; }
 .sync-step summary { cursor: pointer; margin-bottom: 10px; }
 .sync-step p { margin: 4px 0 10px; }
 .sync-msg { margin: 12px 0 0; font-weight: 600; }
+.sy-found { list-style: none; padding: 0; margin: -6px 0 12px; font-size: .9rem; }
+.sy-found .yes { color: var(--ok); font-weight: 600; } .sy-found .no { color: var(--muted); }
+.sync-step .more { margin-bottom: 12px; }
+.notif { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.notif h4 { margin: 0 0 8px; font-weight: 600; }
+.inline-select { width: auto; display: inline-block; padding: 4px 6px; margin-left: 6px; }
 .sync-msg.bad { color: var(--bad); } .sync-msg.ok { color: var(--ok); }
 .code { font-family: ui-monospace, monospace; letter-spacing: .15em; font-size: 1.15rem; }
 .row .spacer { flex: 1; }
