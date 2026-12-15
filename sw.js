@@ -1,6 +1,6 @@
 /* Network-first service worker: works offline, but always prefers fresh files. */
-const CACHE = 'chore-tiles-v6';
-const ASSETS = ['./', './index.html', './css/styles.css', './js/dates.js', './js/foods.js', './js/receipt-parse.js', './js/meals-data.js', './js/store.js', './js/grocery-store.js', './js/ui.js', './js/customise.js', './js/chores.js', './js/groceries.js', './js/spending.js', './js/meals.js', './js/sync.js', './js/app.js', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png', './manifest.webmanifest'];
+const CACHE = 'chore-tiles-v7';
+const ASSETS = ['./', './index.html', './css/styles.css', './js/dates.js', './js/foods.js', './js/receipt-parse.js', './js/meals-data.js', './js/store.js', './js/grocery-store.js', './js/ui.js', './js/customise.js', './js/chores.js', './js/groceries.js', './js/spending.js', './js/meals.js', './js/notes.js', './js/sync.js', './js/app.js', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png', './manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));

@@ -27,7 +27,8 @@
       settings: { householdName: 'Our Home', theme: 'cream', askLevel: true, defaultLevel: 'standard', look: {}, icons: {}, recentColors: [] },
       rooms: [],
       tasks: [],
-      grocery: {}
+      grocery: {},
+      notes: {}
     };
   }
 
@@ -71,7 +72,20 @@
     const settings = Object.assign(base.settings, d.settings || {});
     if (settings.theme === 'blush') settings.theme = 'cream';
     if (settings.theme === 'berry') settings.theme = 'olive';
-    const out = { version: 2, settings, rooms, tasks, grocery: d.grocery && typeof d.grocery === 'object' ? d.grocery : {} };
+    const nIn = d.notes && typeof d.notes === 'object' ? d.notes : {};
+    const topics = (Array.isArray(nIn.topics) ? nIn.topics : []).filter((t) => t && t.id).map((t) => ({
+      id: String(t.id), name: clean(t.name, 60) || 'Topic', color: HEX.test(t.color) ? t.color : '#bcdbef', icon: clean(t.icon, 8),
+      size: SIZES.includes(t.size) ? t.size : 'medium', description: clean(t.description, 200), checks: t.checks !== false, order: t.order === 'old' ? 'old' : 'new'
+    }));
+    const topicIds = new Set(topics.map((t) => t.id));
+    const notes = {
+      topics,
+      items: (Array.isArray(nIn.items) ? nIn.items : []).filter((n) => n && n.id && topicIds.has(String(n.topicId))).map((n) => ({
+        id: String(n.id), topicId: String(n.topicId), text: clean(n.text, 2000), done: !!n.done, by: clean(n.by, 40),
+        at: n.at && !isNaN(Date.parse(n.at)) ? n.at : new Date().toISOString(), doneBy: clean(n.doneBy, 40)
+      })).filter((n) => n.text)
+    };
+    const out = { version: 2, settings, rooms, tasks, grocery: d.grocery && typeof d.grocery === 'object' ? d.grocery : {}, notes };
     hooks.forEach((h) => { out.grocery = h(out.grocery); });
     return out;
   }
@@ -83,7 +97,7 @@
       const raw = root.localStorage && root.localStorage.getItem(KEY);
       if (raw) return normalise(JSON.parse(raw));
     } catch (e) { console.warn('Could not load saved data', e); }
-    return defaults();
+    return normalise(defaults());
   }
 
   let state = load();
@@ -300,7 +314,7 @@
         T('living', 'Dust', 'TV unit, shelves, skirting', 2, 'weeks', h(6)),
         T('living', 'Plump cushions + fold throws', '', 1, 'days', h(0, 'quick'))
       ];
-      state = normalise({ settings: state.settings, rooms, tasks, grocery: state.grocery });
+      state = normalise({ settings: state.settings, rooms, tasks, grocery: state.grocery, notes: state.notes });
       save();
     }
   };

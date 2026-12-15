@@ -29,11 +29,12 @@
   const ARR = [
     ['room', (s) => s.rooms], ['task', (s) => s.tasks], ['place', (s) => s.grocery.places], ['item', (s) => s.grocery.items],
     ['stock', (s) => s.grocery.stock], ['list', (s) => s.grocery.list], ['trip', (s) => s.grocery.trips],
-    ['kit', (s) => s.grocery.kits], ['recipe', (s) => s.grocery.recipes]
+    ['kit', (s) => s.grocery.kits], ['recipe', (s) => s.grocery.recipes],
+    ['topic', (s) => s.notes.topics], ['note', (s) => s.notes.items]
   ];
   const MAPS = [['plan', (s) => s.grocery.plan], ['alias', (s) => s.grocery.aliases]];
   const ORDER = ARR.map((a) => a[0]).concat(['plan', 'alias', 'settings']);
-  const SHARED_SETTINGS = ['householdName', 'askLevel', 'defaultLevel', 'look', 'icons', 'theme'];
+  const SHARED_SETTINGS = ['householdName', 'askLevel', 'defaultLevel', 'look', 'icons', 'theme', 'type'];
 
   function stable(v) {
     if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
@@ -126,12 +127,16 @@
   function tellOthers(rows, before, cur) {
     if (!Object.keys(before).length) return; // first upload of a home: nothing to announce
     const me = cfg.displayName || 'Someone';
-    const added = [], done = [], low = [];
+    const added = [], done = [], low = [], noted = [];
     rows.forEach(({ k, row }) => {
       if (row.deleted || !row.data) return;
       if (row.kind === 'list' && !before[k]) {
         const it = row.data.itemId && window.Grocery.getItem(row.data.itemId);
         added.push(it ? it.name : row.data.name);
+      }
+      if (row.kind === 'note' && !before[k]) {
+        const t = (S.state.notes.topics || []).find((x) => x.id === row.data.topicId);
+        noted.push({ topic: t ? t.name : 'the notepad', text: row.data.text.split('\n')[0].slice(0, 60) });
       }
       if (row.kind === 'task' && before[k]) {
         try { if ((row.data.history || []).length > (JSON.parse(before[k]).history || []).length) done.push(row.data.name); } catch (e) { /* ignore */ }
@@ -147,6 +152,10 @@
       });
     }
     const list = (a) => (a.length > 3 ? a.slice(0, 3).join(', ') + ` and ${a.length - 3} more` : a.join(', '));
+    if (noted.length) {
+      const topicsHit = Array.from(new Set(noted.map((n) => n.topic)));
+      notify('notes', '📝 ' + (topicsHit.length === 1 ? topicsHit[0] : 'Notepad'), noted.length === 1 ? `${me} added “${noted[0].text}”${topicsHit.length === 1 ? '' : ' to ' + noted[0].topic}` : `${me} added ${noted.length} notes: ${list(noted.map((n) => n.text))}`, 'notes');
+    }
     if (added.length) notify('list', '🛒 Shopping list', `${me} added ${list(added)}`, 'list');
     if (done.length) notify('chores', '✓ Chores', `${me} did ${list(done)}`, 'chores');
     if (low.length) notify('low', '🥛 Running low', low.join(' · '), 'low');
@@ -156,7 +165,7 @@
     try { sb.functions.invoke('notify', { body: { action: 'event', household_id: cfg.householdId, kind, title, text, tag } }).catch(() => {}); } catch (e) { /* notifications are a bonus */ }
   }
 
-  const PUSH_DEFAULTS = { list: true, chores: true, low: true, daily: true, hour: 8 };
+  const PUSH_DEFAULTS = { list: true, chores: true, low: true, notes: true, daily: true, hour: 8 };
   const pushPrefs = () => Object.assign({}, PUSH_DEFAULTS, cfg.pushPrefs || {});
   const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
@@ -220,6 +229,7 @@
       <label class="check"><input type="checkbox" data-pref="list" ${p.list ? 'checked' : ''}> When the other person adds to the shopping list</label>
       <label class="check"><input type="checkbox" data-pref="chores" ${p.chores ? 'checked' : ''}> When the other person does a chore</label>
       <label class="check"><input type="checkbox" data-pref="low" ${p.low ? 'checked' : ''}> When something runs low or runs out</label>
+      <label class="check"><input type="checkbox" data-pref="notes" ${p.notes ? 'checked' : ''}> When the other person adds to the notepad</label>
       <label class="check"><input type="checkbox" data-pref="daily" ${p.daily ? 'checked' : ''}> Morning summary at
         <select data-pref="hour" class="inline-select">${hours.map((h) => `<option value="${h}" ${h === Number(p.hour) ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('')}</select></label>
       <p class="muted small">Morning summary: chores due, food to use today, what's running low, and tonight's meal. Nothing is sent if there's nothing to say.</p>
@@ -308,6 +318,10 @@
       if (r.kind === 'list' && !before.has(k)) {
         const it = r.data.itemId && window.Grocery.getItem(r.data.itemId);
         toast(`🛒 ${who} added ${it ? it.name : r.data.name} to the list`);
+      }
+      if (r.kind === 'note' && !before.has(k)) {
+        const t = (S.state.notes.topics || []).find((x) => x.id === r.data.topicId);
+        toast(`📝 ${who} added “${String(r.data.text).split('\n')[0].slice(0, 50)}”${t ? ' to ' + t.name : ''}`);
       }
       if (r.kind === 'task') {
         const old = before.get(k);
@@ -591,5 +605,5 @@
   window.addEventListener('online', () => { if (isConnected()) syncNow(); });
   start();
 
-  window.Sync = { panel, actions, pill, isLive, isConnected };
+  window.Sync = { panel, actions, pill, isLive, isConnected, myName: () => cfg.displayName || '' };
 })();

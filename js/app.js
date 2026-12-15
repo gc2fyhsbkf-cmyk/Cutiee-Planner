@@ -6,7 +6,7 @@
   const G = window.Grocery;
   const UI = window.UI;
   const { $, $$, esc, inkFor, plural, route, go, openModal, confirmModal, toast, liveFaces, download } = UI;
-  const SECTIONS = { chores: window.Chores, groceries: window.Groceries };
+  const SECTIONS = { chores: window.Chores, groceries: window.Groceries, notes: window.Notes };
   const view = $('#view');
   let filter = '';
   let lastPath = '';
@@ -49,6 +49,7 @@
     $('#sw-home-ic').textContent = UI.icon('home') || '⌂';
     $('#sw-chores-ic').textContent = UI.icon('chores');
     $('#sw-groceries-ic').textContent = UI.icon('groceries');
+    $('#sw-notes-ic').textContent = UI.icon('notes');
     $('#side-set-ic').textContent = UI.icon('settings');
     const c = window.Chores.summary(), g = window.Groceries.summary();
     $('#sw-chores').textContent = c.overdue ? c.overdue : '';
@@ -75,7 +76,7 @@
         <button class="stat ${g.soon ? 'warn' : ''}" data-go="groceries"><b>${g.soon}</b><span>food to use</span></button>
         <button class="stat" data-go="groceries/list"><b>${g.list}</b><span>on the list</span></button></div>`;
       html += `<nav class="nav"><button data-go="" class="${r.section === 'hub' ? 'active' : ''}"><i>${esc(UI.icon('home'))}</i> Home</button>
-        <button data-go="chores"><i>${esc(UI.icon('chores'))}</i> Chores</button><button data-go="groceries"><i>${esc(UI.icon('groceries'))}</i> Groceries</button></nav>`;
+        <button data-go="chores"><i>${esc(UI.icon('chores'))}</i> Chores</button><button data-go="groceries"><i>${esc(UI.icon('groceries'))}</i> Groceries</button><button data-go="notes"><i>${esc(UI.icon('notes'))}</i> Notepad</button></nav>`;
     }
     $('#side-dynamic').innerHTML = html;
     $('#hh-name').textContent = S.state.settings.householdName || 'Our Home';
@@ -100,6 +101,10 @@
       .concat(soon.slice(0, 2).map((x) => `<strong>${esc(x.it.emoji)} ${esc(x.it.name)}</strong><span>${esc(G.expiryInfo(x.b.expiry).label)}</span>`))
       .concat(sug.slice(0, 2).map((x) => `<strong>${esc(x.item.emoji)} ${esc(x.item.name)}?</strong><span>${esc(x.reason)}</span>`))
       : ['<strong>Set up your fridge &amp; cupboards</strong><span>Tap to start</span>'];
+    const nsum = window.Notes.summary();
+    const noteFaces = nsum.topics ? [`<strong>${plural(nsum.open, 'open note')}</strong><span>${plural(nsum.topics, 'topic')}</span>`]
+      .concat(nsum.latest.map((x) => { const t = window.Notes.getTopic(x.topicId) || {}; return `<strong>${esc(x.text.split('\n')[0])}</strong><span>${esc(t.name || '')}${x.by ? ' · ' + esc(x.by) : ''}</span>`; }))
+      : ['<strong>Shared lists &amp; notes</strong><span>Tap to start one</span>'];
     view.innerHTML = `
       ${alertsHTML()}
       <div class="hub">
@@ -110,6 +115,10 @@
         <button class="tile hub-tile" data-go="groceries" style="--tile:var(--c-groceries);--tile-ink:var(--c-groceries-ink);--i:1">
           <span class="tile-icon">${esc(UI.icon('groceries'))}</span>${g.soon ? `<span class="tile-badge warn">${g.soon}</span>` : ''}
           ${liveFaces(grocFaces)}<span class="tile-name">Groceries</span>
+        </button>
+        <button class="tile hub-tile hub-notes" data-go="notes" style="--tile:var(--c-notes);--tile-ink:var(--c-notes-ink);--i:2">
+          <span class="tile-icon">${esc(UI.icon('notes'))}</span>${nsum.fresh ? `<span class="tile-badge warn" title="Added today">${nsum.fresh}</span>` : ''}
+          ${liveFaces(noteFaces)}<span class="tile-name">Notepad</span>
         </button>
       </div>
       <div class="hub-mini">
@@ -153,6 +162,7 @@
       </form>
       ${window.Sync.panel()}
       ${appearancePanel()}
+      ${UI.typePanel()}
       <div class="panel settings">
         <h3>Your data</h3>
         <p class="muted">Everything is saved in this browser on this device. To copy it to another phone, export a backup here and import it there.</p>
@@ -253,7 +263,7 @@
     const a = e.target.closest('[data-action]');
     if (a) {
       const name = a.dataset.action;
-      const fn = appActions[name] || window.Chores.actions[name] || window.Groceries.actions[name] || window.Spending.actions[name] || window.Meals.actions[name] || window.Sync.actions[name];
+      const fn = appActions[name] || window.Chores.actions[name] || window.Groceries.actions[name] || window.Spending.actions[name] || window.Meals.actions[name] || window.Notes.actions[name] || window.Sync.actions[name];
       if (fn) fn(a, e);
       return;
     }
@@ -283,7 +293,7 @@
     const tile = e.target.closest('.tile[data-id]');
     if (!drag || !tile) return;
     e.preventDefault();
-    (drag.kind === 'place' ? window.Groceries : window.Chores).reorder(drag.id, tile.dataset.id);
+    ({ place: window.Groceries, topic: window.Notes }[drag.kind] || window.Chores).reorder(drag.id, tile.dataset.id);
   });
   view.addEventListener('dragend', () => { drag = null; $$('.tile.dragging,.tile.drop', view).forEach((t) => t.classList.remove('dragging', 'drop')); });
 

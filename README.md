@@ -14,7 +14,18 @@ The top of every screen is the same:
 
 <img src="docs/mobile.png" width="300" alt="On a phone">
 
-## Make it yours: colours & emojis
+## 📝 Notepad
+
+The third section in the top menu. Make a **topic** (e.g. *Movies to watch*, *Gift ideas*, *Places to go*) and either of you adds notes to it.
+- **Adding notes:** Enter adds a note. Pasting a list with blank lines between items adds them all at once.
+- **Ticking off:** tick notes off as you go (ticked ones fold away), or switch tick boxes off for plain notes.
+- **Who and when:** each note shows who added it and when. Tap a note to edit it.
+- **Notifications:** when sharing is set up, the other phone gets *"📝 Sam added "Dune: Part Two""* (it can be switched off in notification settings).
+- **Tiles:** topics are tiles like rooms, with their own colours, icons and sizes, and you can drag them into any order.
+
+## Make it yours: colours, emojis & text
+
+**Settings → Text** changes the writing in three groups (headings & titles, everyday text, text on tiles), each with its own font (12 to pick from, including rounded, handwritten, elegant and typewriter styles), size, **bold**, *italic*, underline and colour.
 
 **Settings → Colours** lets you change every colour in the app: background, cards, side menu, buttons, Home / Chores / Groceries, and the hub tiles.
 Text colours adjust themselves so everything stays readable.
@@ -139,6 +150,7 @@ js/receipt-parse.js    Receipt & meal-kit email reading rules: own-brand dupes, 
 js/spending.js         Receipt scanning (Tesseract.js OCR) + Spending screen
 js/meals-data.js       Built-in recipes
 js/meals.js            Week planner, meal kits, 'what can we cook?'
+js/notes.js            Notepad: shared topics and notes
 js/sync.js             Two-phone sharing via Supabase (optional)
 supabase/setup.sql     Database script for Supabase (paste into SQL Editor)
 supabase/notifications.sql        Notifications add-on script

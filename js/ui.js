@@ -28,7 +28,7 @@
     // Old links from v1 (#/room/ID, #/due, #/history)
     if (parts[0] === 'room') return { section: 'chores', sub: 'room', id: parts[1] };
     if (parts[0] === 'due' || parts[0] === 'history') return { section: 'chores', sub: parts[0] };
-    if (parts[0] === 'chores' || parts[0] === 'groceries') return { section: parts[0], sub: parts[1] || 'home', id: parts[2] };
+    if (parts[0] === 'chores' || parts[0] === 'groceries' || parts[0] === 'notes') return { section: parts[0], sub: parts[1] || 'home', id: parts[2] };
     if (parts[0] === 'settings') return { section: 'settings', sub: 'home' };
     return { section: 'hub', sub: 'home' };
   }
