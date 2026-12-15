@@ -73,10 +73,11 @@
     soon.slice(0, 3).forEach((r) => faces.push(`<strong>${esc(r.item.emoji)} ${esc(r.item.name)}</strong><span>${esc(G.expiryInfo(r.expiry).label)}</span>`));
     low.filter((r) => !soon.includes(r)).slice(0, 2).forEach((r) => faces.push(`<strong>${esc(r.item.emoji)} ${esc(r.item.name)}</strong><span>Running low · ${esc(G.fmtAmount(r.item.unit, r.qty))}</span>`));
     if (!faces.length) faces.push(rows.length ? `<strong>${plural(rows.length, 'item')}</strong><span>All looking good</span>` : '<strong>Empty</strong><span>Tap to add groceries</span>');
+    const tx = window.UI.tileText(p.text);
     const badge = soon.length ? `<span class="tile-badge warn" title="Use soon">${soon.length}</span>` : rows.length ? `<span class="tile-badge ok" title="Items">${rows.length}</span>` : '';
     return `
-      <button class="tile size-${p.size}" data-go="groceries/place/${enc(p.id)}" data-id="${esc(p.id)}" draggable="true"
-        style="--tile:${p.color};--tile-ink:${inkFor(p.color)};--i:${i}" aria-label="${esc(`${p.name}: ${rows.length} items`)}">
+      <button class="tile size-${p.size}${tx.cls}" data-go="groceries/place/${enc(p.id)}" data-id="${esc(p.id)}" draggable="true"
+        style="--tile:${p.color};--tile-ink:${inkFor(p.color)};--i:${i};${tx.style}" aria-label="${esc(`${p.name}: ${rows.length} items`)}">
         <span class="tile-icon">${esc(p.icon)}</span>${badge}${liveFaces(faces)}
         <span class="tile-name">${esc(p.name)}</span>
       </button>`;
@@ -95,7 +96,7 @@
         <button class="back" data-go="groceries" aria-label="Back to storage">←</button>
         <div class="hero-icon">${esc(p.icon)}</div>
         <div class="hero-text">
-          <h2>${esc(p.name)}</h2>
+          <h2 style="${window.UI.tileText(p.text).hero}">${esc(p.name)}</h2>
           <p>${plural(rows.length, 'item')} in stock${soon ? ` · <b>${soon} to use soon</b>` : ''}</p>
           <p class="small">Tap − to use a portion, ＋ to add another pack, or tap an item for more.</p>
         </div>

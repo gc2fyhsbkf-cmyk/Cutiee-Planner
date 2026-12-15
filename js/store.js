@@ -5,6 +5,15 @@
   const KEY = 'chore-tiles:v1';
   const UNITS = ['days', 'weeks', 'months'];
   const HEX = /^#[0-9a-f]{6}$/i;
+  /** A tile's own text style (font, size, bold/italic/underline, colour), or null to use the app-wide one. */
+  function cleanText(t) {
+    if (!t || typeof t !== 'object' || !t.custom) return null;
+    return {
+      custom: true, font: /^[a-z]{2,20}$/.test(t.font) ? t.font : 'system',
+      size: Math.max(60, Math.min(200, Math.round(Number(t.size) || 100))),
+      bold: !!t.bold, italic: !!t.italic, underline: !!t.underline, color: HEX.test(t.color) ? t.color : ''
+    };
+  }
   const SIZES = ['small', 'medium', 'wide', 'tall', 'large'];
   const LEVELS = [
     { id: 'quick', label: 'Quick tidy', short: 'Quick', emoji: '🧽', hint: 'A once-over' },
@@ -55,6 +64,7 @@
       color: HEX.test(r.color) ? r.color : '#a8bf9a',
       icon: clean(r.icon, 8),
       size: SIZES.includes(r.size) ? r.size : 'medium',
+      text: cleanText(r.text),
       log: (Array.isArray(r.log) ? r.log : []).map(entry)
     }));
     const roomIds = new Set(rooms.map((r) => r.id));
@@ -75,7 +85,7 @@
     const nIn = d.notes && typeof d.notes === 'object' ? d.notes : {};
     const topics = (Array.isArray(nIn.topics) ? nIn.topics : []).filter((t) => t && t.id).map((t) => ({
       id: String(t.id), name: clean(t.name, 60) || 'Topic', color: HEX.test(t.color) ? t.color : '#bcdbef', icon: clean(t.icon, 8),
-      size: SIZES.includes(t.size) ? t.size : 'medium', description: clean(t.description, 200), checks: t.checks !== false, order: t.order === 'old' ? 'old' : 'new'
+      size: SIZES.includes(t.size) ? t.size : 'medium', text: cleanText(t.text), description: clean(t.description, 200), checks: t.checks !== false, order: t.order === 'old' ? 'old' : 'new'
     }));
     const topicIds = new Set(topics.map((t) => t.id));
     const notes = {
@@ -116,7 +126,7 @@
   }
 
   const S = {
-    LEVELS, UNITS, SIZES,
+    LEVELS, UNITS, SIZES, cleanText,
     get state() { return state; },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     save,
@@ -162,6 +172,7 @@
       if (HEX.test(patch.color)) r.color = patch.color;
       if (patch.icon != null) r.icon = clean(patch.icon, 8);
       if (SIZES.includes(patch.size)) r.size = patch.size;
+      if (patch.text !== undefined) r.text = cleanText(patch.text);
       save();
     },
     deleteRoom(id) {

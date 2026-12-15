@@ -19,10 +19,10 @@
   const getTopic = (id) => n().topics.find((t) => t.id === id);
   const notesIn = (id) => n().items.filter((x) => x.topicId === id);
   function addTopic(data) {
-    const t = { id: uid(), name: data.name, color: data.color || '#bcdbef', icon: data.icon || '', size: data.size || 'medium', description: data.description || '', checks: data.checks !== false, order: data.order || 'new' };
+    const t = { id: uid(), name: data.name, color: data.color || '#bcdbef', icon: data.icon || '', size: data.size || 'medium', text: S.cleanText(data.text), description: data.description || '', checks: data.checks !== false, order: data.order || 'new' };
     n().topics.push(t); S.save(); return t;
   }
-  function updateTopic(id, patch) { const t = getTopic(id); if (t) { Object.assign(t, patch); S.save(); } }
+  function updateTopic(id, patch) { const t = getTopic(id); if (t) { Object.assign(t, patch); t.text = S.cleanText(t.text); S.save(); } }
   function deleteTopic(id) { const s = n(); s.topics = s.topics.filter((t) => t.id !== id); s.items = s.items.filter((x) => x.topicId !== id); S.save(); }
   function moveTopic(a, b) { const ts = n().topics; const i = ts.findIndex((t) => t.id === a), j = ts.findIndex((t) => t.id === b); if (i < 0 || j < 0 || i === j) return; ts.splice(j, 0, ts.splice(i, 1)[0]); S.save(); }
   function addNote(topicId, text) {
@@ -80,11 +80,12 @@
   function tile(t, i) {
     const items = notesIn(t.id);
     const open = items.filter((x) => !x.done).sort((a, b) => (a.at < b.at ? 1 : -1));
+    const tx = UI.tileText(t.text);
     const faces = open.slice(0, 4).map((x) => `<strong>${esc(x.text.split('\n')[0])}</strong><span>${x.by ? esc(x.by) + ' · ' : ''}${esc(D.ago(new Date(x.at)))}</span>`);
     if (!faces.length) faces.push(items.length ? '<strong>All ticked off ✓</strong><span>Tap to add more</span>' : '<strong>Empty</strong><span>Tap to add the first note</span>');
     return `
-      <button class="tile size-${t.size}" data-go="notes/topic/${enc(t.id)}" data-id="${esc(t.id)}" draggable="true"
-        style="--tile:${t.color};--tile-ink:${inkFor(t.color)};--i:${i}" aria-label="${esc(`${t.name}: ${open.length} notes`)}">
+      <button class="tile size-${t.size}${tx.cls}" data-go="notes/topic/${enc(t.id)}" data-id="${esc(t.id)}" draggable="true"
+        style="--tile:${t.color};--tile-ink:${inkFor(t.color)};--i:${i};${tx.style}" aria-label="${esc(`${t.name}: ${open.length} notes`)}">
         <span class="tile-icon">${esc(t.icon)}</span>${open.length ? `<span class="tile-badge ok">${open.length}</span>` : ''}
         ${liveFaces(faces)}<span class="tile-name">${esc(t.name)}</span>
       </button>`;
@@ -112,7 +113,7 @@
       <section class="room-hero" style="--tile:${t.color};--tile-ink:${inkFor(t.color)}">
         <button class="back" data-go="notes" aria-label="Back to topics">←</button>
         <div class="hero-icon">${esc(t.icon)}</div>
-        <div class="hero-text"><h2>${esc(t.name)}</h2>
+        <div class="hero-text"><h2 style="${UI.tileText(t.text).hero}">${esc(t.name)}</h2>
           <p>${plural(open.length, 'note')}${done.length ? ` · ${done.length} ticked off` : ''}</p>${t.description ? `<p class="small">${esc(t.description)}</p>` : ''}</div>
         <div class="hero-actions">
           <button class="btn on-tile" data-action="topic-order" data-id="${esc(id)}">${t.order === 'old' ? '↓ Oldest first' : '↑ Newest first'}</button>

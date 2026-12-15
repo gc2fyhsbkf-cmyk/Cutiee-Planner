@@ -314,5 +314,6 @@
     $('.pk-type', P).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); done(e.target.value.trim().slice(0, 8)); } });
   }
 
-  Object.assign(UI, { typePanel, look, icon, applyLook, pickColor, pickEmoji, LOOK_SLOTS, ICON_SLOTS, LOOK_DEFAULT, ICON_DEFAULT, PRESETS, mix, lum });
+  const fontStack = (k) => (FONTS.find((f) => f[0] === k) || FONTS[0])[2];
+  Object.assign(UI, { FONTS, loadFonts, fontStack, typePanel, look, icon, applyLook, pickColor, pickEmoji, LOOK_SLOTS, ICON_SLOTS, LOOK_DEFAULT, ICON_DEFAULT, PRESETS, mix, lum });
 })();

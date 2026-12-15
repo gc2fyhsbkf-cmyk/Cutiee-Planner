@@ -1,5 +1,5 @@
 /* Network-first service worker: works offline, but always prefers fresh files. */
-const CACHE = 'chore-tiles-v7';
+const CACHE = 'chore-tiles-v8';
 const ASSETS = ['./', './index.html', './css/styles.css', './js/dates.js', './js/foods.js', './js/receipt-parse.js', './js/meals-data.js', './js/store.js', './js/grocery-store.js', './js/ui.js', './js/customise.js', './js/chores.js', './js/groceries.js', './js/spending.js', './js/meals.js', './js/notes.js', './js/sync.js', './js/app.js', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png', './manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

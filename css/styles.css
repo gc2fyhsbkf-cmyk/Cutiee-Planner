@@ -644,6 +644,18 @@ body.t-color .tile:not(.tile-add) { color: var(--c-tile) !important; }
 .style-btn.colour { display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: .9rem; }
 .style-btn.colour i { width: 20px; height: 20px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); background: var(--sw); }
 
+/* a tile's own text style (beats the app-wide one) */
+body .tile.tx-own :is(.tile-name, .face span) { font-weight: 400; font-style: normal; text-decoration: none; }
+body .tile.tx-own .face strong { font-weight: 600; font-style: normal; text-decoration: none; }
+body .tile.tx-own.tx-bold :is(.tile-name, .face strong, .face span) { font-weight: 700; }
+body .tile.tx-own.tx-italic :is(.tile-name, .face strong, .face span) { font-style: italic; }
+body .tile.tx-own.tx-under :is(.tile-name, .face strong) { text-decoration: underline; text-underline-offset: 3px; }
+.tx-fields summary { cursor: pointer; color: var(--accent); margin-bottom: 8px; }
+.tx-fields summary i { color: var(--muted); font-style: normal; font-size: .85rem; }
+.tx-controls { display: grid; gap: 10px; margin-top: 8px; }
+.style-btn.colour i { background: var(--sw, transparent); }
+.tile.preview .tile-live { bottom: 34px; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1180px) {
   .hub-tile { min-height: min(44vh, 380px); }
@@ -712,7 +724,8 @@ body.t-color .tile:not(.tile-add) { color: var(--c-tile) !important; }
   .amount { grid-template-columns: 70px auto 1fr 1fr; }
   .amount input[name=packName] { grid-column: 1 / -1; }
   .room-form { grid-template-columns: 1fr; }
-  .preview-wrap { display: none; }
+  .preview-wrap { order: -1; position: sticky; top: -16px; z-index: 2; background: var(--card); padding: 6px 0; }
+  .preview-wrap .tile.preview { width: 100% !important; height: 170px !important; }
   .history li { grid-template-columns: 1fr auto auto; }
   .h-room { grid-column: 1 / -1; }
   .stock-row { grid-template-columns: auto 1fr; }

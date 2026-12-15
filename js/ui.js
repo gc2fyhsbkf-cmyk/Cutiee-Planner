@@ -85,6 +85,48 @@
   }
 
   /** Room/storage form shared by chores and groceries. */
+  /* ---------- a tile's own text style ---------- */
+  const TX_DEFAULT = { custom: false, font: 'system', size: 100, bold: false, italic: false, underline: false, color: '' };
+  const q = (stack) => String(stack).replace(/"/g, "'");
+  function textFields(t) {
+    const v = Object.assign({}, TX_DEFAULT, t || {});
+    const FONTS = window.UI.FONTS || [];
+    if (window.UI.loadFonts) window.UI.loadFonts(FONTS.map((f) => f[0]));
+    return `
+      <details class="field tx-fields" ${v.custom ? 'open' : ''}>
+        <summary>Text on this tile <i>${v.custom ? '(its own style)' : '(same as the rest of the app)'}</i></summary>
+        <label class="check"><input type="checkbox" name="tx_custom" ${v.custom ? 'checked' : ''}> Give this one its own font, size and colour</label>
+        <div class="tx-controls" ${v.custom ? '' : 'hidden'}>
+          <div class="font-grid">${FONTS.map(([k, name, stack]) => `<button type="button" class="font-btn ${k === v.font ? 'on' : ''}" data-tx-font="${k}" style="font-family:${q(stack)}"><b>Aa</b><small>${name}</small></button>`).join('')}</div>
+          <div class="size-row"><span>Size</span>
+            <button type="button" class="icon-btn" data-tx-step="-10" aria-label="Smaller">A−</button>
+            <input type="range" name="tx_size" min="60" max="200" step="5" value="${v.size}" aria-label="Text size">
+            <button type="button" class="icon-btn" data-tx-step="10" aria-label="Bigger">A+</button>
+            <output>${v.size}%</output></div>
+          <div class="style-row">
+            <button type="button" class="style-btn ${v.bold ? 'on' : ''}" data-tx-toggle="bold" title="Bold"><b>B</b></button>
+            <button type="button" class="style-btn ${v.italic ? 'on' : ''}" data-tx-toggle="italic" title="Italic"><i>I</i></button>
+            <button type="button" class="style-btn ${v.underline ? 'on' : ''}" data-tx-toggle="underline" title="Underline"><u>U</u></button>
+            <button type="button" class="style-btn colour" data-tx-color style="--sw:${v.color || 'transparent'}"><i></i><span>${v.color ? 'Text colour' : 'Text colour: auto'}</span></button>
+            <button type="button" class="link" data-tx-auto ${v.color ? '' : 'hidden'}>auto</button>
+          </div>
+        </div>
+        <input type="hidden" name="tx_state" value='${esc(JSON.stringify(v))}'>
+      </details>`;
+  }
+  /** Inline style + classes that give a tile (and its page heading) its own text look. */
+  function tileText(t) {
+    if (!t || !t.custom) return { style: '', cls: '', hero: '' };
+    const stack = q(window.UI.fontStack ? window.UI.fontStack(t.font) : 'inherit');
+    if (window.UI.loadFonts) window.UI.loadFonts([t.font]);
+    const sc = t.size / 100;
+    return {
+      style: `--f-tile:${stack};--s-tile:${sc};` + (t.color ? `--tile-ink:${t.color};--c-tile:${t.color};` : ''),
+      cls: ' tx-own' + (t.bold ? ' tx-bold' : '') + (t.italic ? ' tx-italic' : '') + (t.underline ? ' tx-under' : ''),
+      hero: `--f-head:${stack};--s-head:${sc};font-weight:${t.bold ? 700 : 300};font-style:${t.italic ? 'italic' : 'normal'};text-decoration:${t.underline ? 'underline' : 'none'};` + (t.color ? `color:${t.color};` : '')
+    };
+  }
+
   function tileFormFields(r, extra) {
     const ICONS = r.icons;
     return `
@@ -106,22 +148,45 @@
           <div class="field"><span>Tile size</span>
             <div class="seg">${Object.keys(SIZE_LABEL).map((s) => `<label><input type="radio" name="size" value="${s}" ${s === r.size ? 'checked' : ''}><span>${SIZE_LABEL[s]}</span></label>`).join('')}</div>
           </div>
+          ${textFields(r.text)}
         </div>
-        <div class="preview-wrap"><span class="muted small">Preview</span><div class="tile preview"><span class="tile-icon"></span><span class="tile-name"></span></div></div>
+        <div class="preview-wrap"><span class="muted small">Preview</span><div class="tile preview"><span class="tile-icon"></span><span class="tile-live"><span class="face on"><strong>Example line</strong><span>smaller detail text</span></span></span><span class="tile-name"></span></div></div>
       </div>`;
   }
   function wireTileForm(form) {
     const F = (n) => form.elements.namedItem(n);
     const preview = $('.preview', form);
+    let tx = JSON.parse(F('tx_state').value);
+    const readText = () => (tx.custom ? Object.assign({}, tx) : null);
     const sync = () => {
       const c = F('color').value;
+      const look = tileText(readText());
+      preview.setAttribute('style', look.style);
       preview.style.setProperty('--tile', c);
-      preview.style.setProperty('--tile-ink', inkFor(c));
-      preview.className = 'tile preview size-' + (form.querySelector('[name=size]:checked') || {}).value;
+      if (!(tx.custom && tx.color)) preview.style.setProperty('--tile-ink', inkFor(c));
+      preview.className = 'tile preview size-' + (form.querySelector('[name=size]:checked') || {}).value + look.cls;
+      $('.tx-fields summary i', form).textContent = tx.custom ? '(its own style)' : '(same as the rest of the app)';
+      $$('[data-tx-font]', form).forEach((b) => b.classList.toggle('on', b.dataset.txFont === tx.font));
+      ['bold', 'italic', 'underline'].forEach((k) => $(`[data-tx-toggle=${k}]`, form).classList.toggle('on', !!tx[k]));
+      $('[data-tx-color]', form).style.setProperty('--sw', tx.color || 'transparent');
+      $('[data-tx-color] span', form).textContent = tx.color ? 'Text colour' : 'Text colour: auto';
+      $('[data-tx-auto]', form).hidden = !tx.color;
+      F('tx_size').value = tx.size;
+      $('.tx-fields output', form).textContent = tx.size + '%';
       $('.tile-name', preview).textContent = F('name').value || 'Name';
       $('.tile-icon', preview).textContent = F('icon').value;
     };
+    F('tx_custom').addEventListener('change', (e) => { tx.custom = e.target.checked; $('.tx-controls', form).hidden = !tx.custom; sync(); });
+    F('tx_size').addEventListener('input', (e) => { tx.size = Number(e.target.value); sync(); });
     form.addEventListener('click', (e) => {
+      const f = e.target.closest('[data-tx-font]');
+      if (f) { tx.font = f.dataset.txFont; sync(); return; }
+      const st = e.target.closest('[data-tx-step]');
+      if (st) { tx.size = Math.max(60, Math.min(200, tx.size + Number(st.dataset.txStep))); sync(); return; }
+      const tg = e.target.closest('[data-tx-toggle]');
+      if (tg) { tx[tg.dataset.txToggle] = !tx[tg.dataset.txToggle]; sync(); return; }
+      if (e.target.closest('[data-tx-auto]')) { tx.color = ''; sync(); return; }
+      if (e.target.closest('[data-tx-color]')) { window.UI.pickColor(tx.color || inkFor(F('color').value), (c) => { tx.color = c; sync(); }, { title: 'Text colour for this tile' }); return; }
       const sw = e.target.closest('[data-color]');
       if (sw) { F('color').value = sw.dataset.color; $$('.swatch', form).forEach((x) => x.classList.toggle('on', x === sw)); sync(); }
       const ic = e.target.closest('[data-icon]');
@@ -147,7 +212,7 @@
     form.addEventListener('input', sync);
     form.addEventListener('change', sync);
     sync();
-    return () => ({ name: F('name').value.trim(), color: F('color').value, icon: F('icon').value, size: (form.querySelector('[name=size]:checked') || {}).value });
+    return () => ({ name: F('name').value.trim(), color: F('color').value, icon: F('icon').value, size: (form.querySelector('[name=size]:checked') || {}).value, text: readText() });
   }
 
   /** Render the faces of a "live tile". */
@@ -163,5 +228,5 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
-  window.UI = { $, $$, esc, inkFor, plural, PALETTE, SIZE_LABEL, route, go, enc, openModal, confirmModal, toast, tileFormFields, wireTileForm, liveFaces, download };
+  window.UI = { tileText, $, $$, esc, inkFor, plural, PALETTE, SIZE_LABEL, route, go, enc, openModal, confirmModal, toast, tileFormFields, wireTileForm, liveFaces, download };
 })();

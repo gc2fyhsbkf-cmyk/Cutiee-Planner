@@ -50,7 +50,7 @@
     g = g && typeof g === 'object' ? g : {};
     const places = arr(g.places).filter((p) => p && p.id).map((p) => ({
       id: String(p.id), name: clean(p.name, 40) || 'Storage', color: HEX.test(p.color) ? p.color : '#b3e2da',
-      icon: clean(p.icon, 8), size: S.SIZES.includes(p.size) ? p.size : 'medium', kind: KINDS.includes(p.kind) ? p.kind : 'cupboard'
+      icon: clean(p.icon, 8), size: S.SIZES.includes(p.size) ? p.size : 'medium', text: S.cleanText(p.text), kind: KINDS.includes(p.kind) ? p.kind : 'cupboard'
     }));
     const placeIds = new Set(places.map((p) => p.id));
     const items = arr(g.items).filter((i) => i && i.id).map(normItem);
@@ -153,6 +153,7 @@
       if (HEX.test(patch.color)) p.color = patch.color;
       if (patch.icon != null) p.icon = clean(patch.icon, 8);
       if (S.SIZES.includes(patch.size)) p.size = patch.size;
+      if (patch.text !== undefined) p.text = S.cleanText(patch.text);
       if (KINDS.includes(patch.kind)) p.kind = patch.kind;
       save();
     },

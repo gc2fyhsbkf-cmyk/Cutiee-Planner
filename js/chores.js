@@ -72,6 +72,7 @@
     const overdue = infos.filter((x) => x.st.state === 'overdue').length;
     const today = infos.filter((x) => x.st.state === 'today').length;
     const last = S.lastRoomClean(room.id);
+    const tx = window.UI.tileText(room.text);
     const faces = infos.slice(0, 4).map((x) => `<strong>${esc(x.t.name)}</strong><span class="st-${x.st.state}">${esc(x.st.label)}</span>`);
     if (!faces.length) faces.push('<strong>No jobs yet</strong><span>Tap to add some</span>');
     if (last) faces.push(`<strong>Last clean</strong><span>${esc(D.ago(new Date(last.at)))} · ${esc(levelOf(last.level).short)}</span>`);
@@ -80,8 +81,8 @@
     else if (today) badge = `<span class="tile-badge warn" title="${plural(today, 'job')} due today">${today}</span>`;
     else if (infos.length) badge = '<span class="tile-badge ok" title="All up to date">✓</span>';
     return `
-      <button class="tile size-${room.size}" data-go="chores/room/${enc(room.id)}" data-id="${esc(room.id)}" draggable="true"
-        style="--tile:${room.color};--tile-ink:${inkFor(room.color)};--i:${i}" aria-label="${esc(`${room.name}: ${overdue} overdue, ${today} due today`)}">
+      <button class="tile size-${room.size}${tx.cls}" data-go="chores/room/${enc(room.id)}" data-id="${esc(room.id)}" draggable="true"
+        style="--tile:${room.color};--tile-ink:${inkFor(room.color)};--i:${i};${tx.style}" aria-label="${esc(`${room.name}: ${overdue} overdue, ${today} due today`)}">
         <span class="tile-icon">${esc(room.icon)}</span>${badge}${liveFaces(faces)}
         <span class="tile-name">${esc(room.name)}</span>
       </button>`;
@@ -99,7 +100,7 @@
         <button class="back" data-go="chores" aria-label="Back to rooms">←</button>
         <div class="hero-icon">${esc(room.icon)}</div>
         <div class="hero-text">
-          <h2>${esc(room.name)}</h2>
+          <h2 style="${window.UI.tileText(room.text).hero}">${esc(room.name)}</h2>
           <p>${plural(infos.length, 'job')}${overdue ? ` · <b>${overdue} overdue</b>` : ''}</p>
           <p>${last ? `Last clean ${esc(D.ago(new Date(last.at)))} (${esc(D.fmtDate(last.at))}) · ${esc(levelOf(last.level).emoji)} ${esc(levelOf(last.level).label)}` : 'No cleans logged yet'}</p>
         </div>

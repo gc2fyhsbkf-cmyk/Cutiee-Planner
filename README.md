@@ -27,6 +27,8 @@ The third section in the top menu. Make a **topic** (e.g. *Movies to watch*, *Gi
 
 **Settings → Text** changes the writing in three groups (headings & titles, everyday text, text on tiles), each with its own font (12 to pick from, including rounded, handwritten, elegant and typewriter styles), size, **bold**, *italic*, underline and colour.
 
+**Each room, storage space and notepad topic can have its own text style too.** Open its settings and expand *Text on this tile*, then tick *Give this one its own font, size and colour*. It shows on its tile and at the top of its page, e.g. a big green Bedroom and a small blue Bathroom. Untick it to go back to the app-wide style.
+
 **Settings → Colours** lets you change every colour in the app: background, cards, side menu, buttons, Home / Chores / Groceries, and the hub tiles.
 Text colours adjust themselves so everything stays readable.
 
